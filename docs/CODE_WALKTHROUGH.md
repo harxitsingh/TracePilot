@@ -1,0 +1,41 @@
+# TracePilot Source Code Walkthrough
+
+Read TracePilot's code in this order to understand the full system quickly before an interview.
+
+---
+
+## Learning Order
+
+| # | File | Purpose | Key Functions / Concepts |
+| --- | --- | --- | --- |
+| 1 | `sdk/index.js` | Local Express monitoring SDK (`@tracepilot/express`) | `createTracePilot`, `normalizePath`, `sanitizeText`, `enqueue`, `sendBatch`, `captureError`, `monitorMongoose`, `collectHealthSample`, `shutdown` |
+| 2 | `examples/shop-api/server.js` | Standalone monitored Express app | Registers `monitor.monitorMongoose(mongoose)` **before** requiring models, uses separate DB `tracepilot_shop_example`, wires `captureError` & graceful shutdown |
+| 3 | `server/server.js` | Express + Socket.IO entry point | `validateEnv`, CORS + `verifyOrigin`, `/api/health`, route mounting, `startServer`, `registerShutdownHandlers` |
+| 4 | `server/config/db.js` | MongoDB Atlas connection | `connectDB` using Mongoose `MONGO_URI` |
+| 5 | `server/models/User.js` | User schema + bcrypt hashing | `pre('save')`, `comparePassword`, `toSafeObject` (`select: false` on password) |
+| 6 | `server/controllers/authController.js` | Auth API handlers | `getCookieOptions`, `register`, `login`, `logout`, `updateProfile`, `changePassword` (`passwordChangedAt`) |
+| 7 | `server/middleware/authMiddleware.js` | Auth + CSRF guards | `protect` (verifies HTTP-only JWT cookie), `verifyOrigin` |
+| 8 | `server/utils/apiKey.js` | Secure API key crypto | `generateRawApiKey` (`randomBytes(32)`), `hashApiKey` (SHA-256), `verifyApiKey` (`timingSafeEqual`) |
+| 9 | `server/controllers/projectController.js` | Project CRUD + tenant guard | `findOwnedProject`, `isValidObjectId`, cascade delete |
+| 10 | `server/controllers/ingestController.js` | Batch telemetry ingestion | `ingestEvents`, `computeErrorFingerprint`, `insertDeduped`, `emitToProject` |
+| 11 | `server/controllers/monitoringController.js` | MongoDB aggregations & percentiles | `parseTimeRange`, `calculatePercentile`, `getOverview`, `getRequests`, `getRequestDetail`, `getEndpoints`, `getPerformance`, `getErrors`, `getServerHealth`, `getDatabaseStats` |
+| 12 | `server/services/socket.js` | Authenticated WebSocket streaming | `initSocketIO`, `parseCookies`, `project:join` ownership check, `emitToProject` |
+| 13 | `server/services/alertEvaluator.js` | Scheduled alert engine | `evaluateSingleRule`, `runAlertEvaluationPass`, `startAlertScheduler` (`.unref()`), `stopAlertScheduler` |
+| 14 | `server/controllers/deploymentController.js` | Before/after release comparisons | `computeWindowStats`, `compareDeployment` |
+| 15 | `client/src/App.jsx` | Route-level code splitting | `React.lazy`, `Suspense`, protected routes, `/demo` isolation |
+| 16 | `client/src/context/AuthContext.jsx` | Session + project state | Real user auth vs isolated `ShopAPI` Demo Mode, project switcher |
+| 17 | `client/src/services/api.js` & `socket.js` | Backend communication | Axios `withCredentials: true`, `ECONNABORTED` handling, Socket.IO reconnect |
+
+---
+
+## Tracing One Real Request End-to-End
+
+Follow `GET http://localhost:5001/api/products/507f1f77bcf86cd799439011` inside **ShopAPI**:
+
+1. **SDK entry (`sdk/index.js`)**: `middleware(req, res, next)` captures `startNs = process.hrtime.bigint()`, creates `requestId = "req_<uuid>"`, and calls `requestContext.run({ requestId }, () => next())`.
+2. **Mongoose query (`examples/shop-api/routes/apiRoutes.js` → `sdk/index.js`)**: `Product.findById(id)` triggers `monitorMongoose` `pre`/`post` hooks. It reads `requestId` from `AsyncLocalStorage` and queues a `type: 'db'` event with only `{ modelName: 'Product', operation: 'findOne', durationMs, success, requestId }` — no document data.
+3. **Response finishes**: `res.on('finish')` computes `durationMs`, normalizes the route to `/api/products/:id`, and queues a `type: 'request'` event.
+4. **Batch flush**: When the queue reaches `batchSize` (or every `flushIntervalMs`), `sendBatch()` sends `POST http://localhost:5000/api/ingest/events` with `x-tracepilot-key`.
+5. **Ingestion (`server/controllers/ingestController.js`)**: `verifyApiKey()` hashes the key with SHA-256 and looks up the active `ApiKey`. `projectId` comes strictly from MongoDB. Events are deduped by `eventId` and inserted into `requestevents` and `dbmetrics` (7-day TTL).
+6. **Real-time push (`server/services/socket.js`)**: `emitToProject(projectId, 'request:new', ...)` pushes the request only to authenticated owners inside `project:<id>`.
+7. **Dashboard UI (`client/src/pages/LiveRequests.jsx` & `Overview.jsx`)**: Socket.IO listener appends the new row live while charts reflect MongoDB aggregations. Clicking a row fetches `GET /api/projects/:id/requests/:requestId` and opens the portal-rendered Request Details drawer.

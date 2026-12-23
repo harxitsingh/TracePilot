@@ -1,0 +1,18 @@
+{
+  "name": "tracepilot-shop-api-example",
+  "version": "1.0.0",
+  "description": "Standalone Express + Mongoose example API demonstrating live @tracepilot/express monitoring.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "traffic": "node scripts/generateTraffic.js"
+  },
+  "dependencies": {
+    "@tracepilot/express": "file:../../sdk",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^9.13.6"
+  }
+}

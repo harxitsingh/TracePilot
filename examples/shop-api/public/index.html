@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShopAPI Control Panel — TracePilot Example App</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <span class="badge">Standalone Example App · @tracepilot/express</span>
+          <h1>ShopAPI Control Panel</h1>
+          <p class="subtitle">
+            Trigger real Express &amp; Mongoose requests to watch live telemetry appear inside TracePilot.
+          </p>
+        </div>
+        <div id="status-pill" class="status-pill">Checking status...</div>
+      </header>
+
+      <section class="grid">
+        <div class="card">
+          <h2>Manual Requests</h2>
+          <div class="btn-grid">
+            <button data-action="products" class="btn">Fetch Products</button>
+            <button data-action="order" class="btn">Create Order</button>
+            <button data-action="search" class="btn">Search Products</button>
+            <button data-action="normal" class="btn">Normal Request</button>
+            <button data-action="slow" class="btn btn-warn">Slow Request (600ms)</button>
+            <button data-action="error" class="btn btn-err">Controlled HTTP 500</button>
+            <button data-action="db-error" class="btn btn-err">Database Error</button>
+          </div>
+          <div class="search-row">
+            <input id="search-input" type="text" placeholder="Search keyword (e.g. keyboard)" value="keyboard" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Bounded Traffic Generator</h2>
+          <p class="hint">Sends capped batches with delay. Stops automatically or when you click Stop.</p>
+          <div class="form-row">
+            <label>
+              Mode
+              <select id="traffic-mode">
+                <option value="mixed">Mixed Traffic</option>
+                <option value="normal">Normal Only</option>
+                <option value="slow">Slow Requests</option>
+                <option value="errors">Controlled Errors</option>
+              </select>
+            </label>
+            <label>
+              Count (max 40)
+              <input id="traffic-count" type="number" min="1" max="40" value="12" />
+            </label>
+            <label>
+              Delay (ms)
+              <input id="traffic-delay" type="number" min="100" max="2000" value="300" />
+            </label>
+          </div>
+          <div class="traffic-actions">
+            <button id="btn-start-traffic" class="btn btn-primary">Start Traffic</button>
+            <button id="btn-stop-traffic" class="btn" disabled>Stop Traffic</button>
+            <span id="traffic-progress" class="mono muted">Idle</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="table-head">
+          <h2>Recent Request Results</h2>
+          <button id="btn-clear-log" class="btn btn-sm">Clear</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Method</th>
+                <th>Path</th>
+                <th>Status</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="results-body">
+              <tr class="empty-row">
+                <td colspan="6">Click any button above to send real requests.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="footer">
+        Separate MongoDB database: <code>tracepilot_shop_example</code> · Secrets stay strictly server-side.
+      </footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

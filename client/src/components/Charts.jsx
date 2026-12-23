@@ -58,7 +58,15 @@ export function RequestVolumeChart({ data, height = 260 }) {
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="time" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="time"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickMargin={6}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} />
           <Tooltip content={<ChartTooltip />} />
           <Area
@@ -81,7 +89,15 @@ export function ResponseTimeChart({ data, height = 260, showP99 = false }) {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="time" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="time"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickMargin={6}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} unit="ms" />
           <Tooltip content={<ChartTooltip unit="ms" />} />
           <Legend
@@ -155,7 +171,15 @@ export function ErrorRateChart({ data, height = 240 }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="time" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="time"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickMargin={6}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} unit="%" />
           <Tooltip content={<ChartTooltip unit="%" />} />
           <Bar dataKey="rate" name="Error Rate" fill="#EF4444" radius={[4, 4, 0, 0]} />
@@ -197,7 +221,15 @@ export function ServerMetricsChart({ data, height = 270 }) {
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="time" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="time"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickMargin={6}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} unit="%" />
           <Tooltip content={<ChartTooltip unit="%" />} />
           <Legend wrapperStyle={{ fontSize: 12, color: '#A1A1AA' }} iconType="circle" iconSize={8} />
@@ -229,7 +261,15 @@ export function EventLoopChart({ data, height = 220 }) {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="time" tick={axisTick} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="time"
+            tick={axisTick}
+            axisLine={false}
+            tickLine={false}
+            interval="preserveStartEnd"
+            minTickGap={28}
+            tickMargin={6}
+          />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} unit="ms" />
           <Tooltip content={<ChartTooltip unit="ms" />} />
           <Line

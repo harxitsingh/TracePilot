@@ -466,3 +466,32 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 
 **Q5: How does deployment comparison avoid misleading conclusions?**
 > It compares equal time windows immediately before and after the deploy timestamp, flags `insufficientData` when traffic is missing, and states that metric shifts show correlation rather than proven causation.
+
+---
+
+# Phases 9–13: Standalone Example App, Code Splitting, Automated Tests & Deployment Prep
+
+## 28. What APM Means & Why TracePilot Exists
+**Application Performance Monitoring (APM)** continuously measures how a live backend behaves — request latency, error rates, slow database operations, and process health — so developers spot regressions before users complain. TracePilot monitors Node.js + Express apps without relying on paid SaaS collectors.
+
+## 29. Standalone Example App (`examples/shop-api/`)
+- Demonstrates TracePilot monitoring a **separate external Express + Mongoose application** on port `5001`.
+- Uses its **own MongoDB database (`tracepilot_shop_example`)** so business documents (`products`, `orders`) never mix with TracePilot telemetry (`tracepilot`).
+- Registers `monitor.monitorMongoose(mongoose)` **before** requiring models because `mongoose.plugin()` only applies to schemas compiled *after* registration.
+- Includes a vanilla HTML/CSS/JS control panel, bounded traffic generator (`generateTraffic.js`), and disables `/api/demo/*` simulation routes with HTTP `403` when `NODE_ENV=production`.
+
+## 30. Route-Level Code Splitting (`client/src/App.jsx` & `vite.config.js`)
+- `React.lazy()` + `<Suspense>` load dashboard/auth pages only when visited, keeping the initial landing page fast.
+- `manualChunks` in `vite.config.js` separates `react-vendor`, `charts` (Recharts), and `icons` (Lucide), shrinking the **main JavaScript chunk** from `981.01 kB` to `188.87 kB` (an 80.7% reduction in that main chunk — not total application size or loading time) with zero >500 kB Vite warnings.
+
+## 31. Automated Testing with `node --test`
+- Zero extra test libraries needed — Node.js ships with `node:test` and `node:assert/strict`.
+- `server/tests/analytics.test.js` (8 tests): verifies exact nearest-rank percentile math, `parseTimeRange` retention flags, and API key generation/SHA-256 hashing/malformed rejection.
+- `sdk/tests/sdk.test.js` (4 tests): verifies normalized paths & header omission, `captureError` secret redaction & default no-stack, unreachable collector resilience, and `maxQueueSize` bounded queue drop under backpressure.
+
+## 32. Production Deployment Preparation (`server/server.js`, `client/vercel.json`, `render.yaml`)
+- `app.set('trust proxy', 1)` in production ensures `express-rate-limit` and HTTPS cookies behave properly behind Render/Railway reverse proxies.
+- `validateEnv()` fails fast if `JWT_SECRET` (<32 chars), `MONGO_URI`, or `CLIENT_URL` is missing when `NODE_ENV=production`.
+- Graceful `SIGTERM`/`SIGINT` shutdown stops the alert scheduler, closes Socket.IO, drains HTTP connections, and closes Mongoose cleanly.
+- `COOKIE_SAME_SITE` supports `strict` (recommended same-site domains) or `none` (cross-domain HTTPS with `secure: true`).
+- See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md), [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), and [docs/INTERVIEW.md](./docs/INTERVIEW.md) for full details.

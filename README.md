@@ -2,103 +2,220 @@
 
 **TracePilot** is an independent MERN-based **Application Performance Monitoring (APM)** platform for **Node.js and Express.js** applications.
 
-## Project Status
+---
 
-| Phase | Feature Set | Status |
-| --- | --- | --- |
-| Phase 1 | Landing page, dark dashboard UI, charts, isolated **ShopAPI** Demo Mode | **Complete** |
-| Phase 2 | Express API, MongoDB Atlas (`db: tracepilot`), `bcryptjs`, HTTP-only JWT cookie auth | **Complete & Verified** |
-| Phase 3 | Project CRUD, ownership checks, project switcher, SHA-256 hashed API keys (`tp_live_...`) | **Complete & Verified** |
-| Phase 4 | Local `@tracepilot/express` SDK (`sdk/`) + secure `POST /api/ingest/events` (7-day TTL) | **Complete & Verified** |
-| Phase 5 | Real-time Socket.IO streaming, MongoDB aggregations, Overview/Live Requests/Endpoints/Performance | **Complete & Verified** |
-| Phase 6 | Error tracking (`captureError` + auto 5xx grouping), SHA-256 fingerprinting, request inspection | **Complete & Verified** |
-| Phase 7 | Process-level Server Health (`hrtime`, `cpuUsage`, heap, event loop) & Mongoose metadata monitoring | **Complete & Verified** |
-| Phase 8 | Scheduled in-app alert rules (cooldown + min samples) & before/after deployment comparison | **Complete & Verified** |
+## 1. Problem Statement & Solution
 
-- **`monitorMongoose()` SDK plugin**: Verified against Atlas with `9` successful + `2` failed operations (`CastError` & duplicate key `11000`), `AsyncLocalStorage` `requestId` linking, and zero leaked documents/query values.
-- **Browser E2E**: All 15 steps verified on real Atlas telemetry + `ShopAPI` Demo Mode isolation.
-- **Security**: `0` npm audit vulnerabilities in `server/` and `client/`; `sdk/` has `0` dependencies.
+**Problem:** Backend APIs often degrade silently — slow database queries, rising P95 tail latency, memory creep, or recurring 5xx errors go unnoticed until users report issues.
 
-*The `@tracepilot/express` SDK is a local development package in `sdk/` — it is **NOT** published to npm.*
+**Solution:** TracePilot combines:
+1. A lightweight, zero-dependency local Express SDK (`@tracepilot/express`) that captures timing, normalized routes, errors, process health, and Mongoose metadata **without storing sensitive payloads or crashing the host app**.
+2. A secure Express + MongoDB Atlas backend with HTTP-only JWT cookies, SHA-256 hashed API keys, server-derived tenant isolation, 7-day TTL retention, Socket.IO project rooms, and a 60-second alert scheduler.
+3. A responsive React + Vite + Tailwind + Recharts dashboard with real-time streaming, lazy-loaded routes, and an isolated **ShopAPI Demo Mode**.
 
 ---
 
-## Architecture & Folder Structure
+## 2. Project Status (Phases 1–13 Complete)
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| **1–8** | Landing page, dashboard UI, MongoDB Atlas auth, projects, hashed API keys, `@tracepilot/express` SDK, ingestion, Socket.IO analytics, error fingerprinting, process health, Mongoose metadata, alerts, deployment comparisons | **Complete & Verified** (checkpoint `bf8ff72`) |
+| **9** | Standalone `examples/shop-api/` Express + Mongoose app (separate DB `tracepilot_shop_example`, control panel, bounded traffic generator) | **Complete & Verified** |
+| **10** | Route-level `React.lazy` code splitting, Vite `manualChunks`, `:focus-visible` & `prefers-reduced-motion`, responsive/link audit | **Complete & Verified** |
+| **11** | Automated `node --test` suites (`server` + `sdk`), bounded local SDK overhead benchmark, `npm audit`, secret scan, browser regression | **Complete & Verified** |
+| **12** | Complete documentation suite (`docs/`), updated `README.md` & `LEARNING.md` | **Complete** |
+| **13** | Production deployment prep (`trust proxy`, env validation, graceful shutdown, `COOKIE_SAME_SITE`, `client/vercel.json`, `render.yaml`, `sdk` pack dry-run) | **Complete (Not Deployed)** |
+
+> *The `@tracepilot/express` SDK lives locally at `sdk/` and is **NOT** published to npm. No live hosting deployment has been performed.*
+
+---
+
+## 3. Core Features
+
+- **Real-time Monitoring**: Live incoming request stream over authenticated Socket.IO project rooms.
+- **Analytics & Percentiles**: MongoDB aggregation pipelines for total requests, RPM, error/success rate, and exact nearest-rank **P95 / P99** latency.
+- **Error Tracking**: Auto-grouped HTTP `5xx` + `monitor.captureError` with deterministic SHA-256 fingerprinting and regex secret redaction (stack traces opt-in).
+- **Process Health & DB Monitoring**: Native Node.js CPU/RSS/heap/event-loop metrics + metadata-only `monitor.monitorMongoose(mongoose)` plugin linked via `AsyncLocalStorage`.
+- **Alerts & Deployments**: Scheduled alert rules (`windowMinutes`, `minSamples`, `cooldownMinutes`) + equal-window before/after deployment comparisons with explicit non-causation notes.
+- **Isolated Demo Mode**: Client-side `ShopAPI` workspace (`/demo`) that never touches MongoDB or protected backend APIs.
+
+---
+
+## 4. Technology Stack
+
+- **Frontend**: React 18, Vite, Tailwind CSS, React Router DOM, Axios, Recharts, Lucide React, Socket.IO Client
+- **Backend**: Node.js, Express (ES modules), MongoDB Atlas, Mongoose 9, `jsonwebtoken`, `bcryptjs`, `cookie-parser`, `express-rate-limit`, Socket.IO
+- **SDK**: Plain CommonJS JavaScript (`node:crypto`, `node:async_hooks`, `node:perf_hooks`, native `fetch` — **0 dependencies**)
+- **Testing**: Native Node.js test runner (`node --test` + `node:assert/strict`)
+
+---
+
+## 5. System Architecture & Data Flow
+
+```mermaid
+flowchart LR
+  App["Monitored Express App\n(examples/shop-api :5001)"] --> SDK["@tracepilot/express\n(hrtime + AsyncLocalStorage\n+ bounded batch queue)"]
+  SDK -- "POST /api/ingest/events\n(x-tracepilot-key)" --> API["TracePilot Server (:5000)\nExpress + Socket.IO + Alert Scheduler"]
+  API <--> Atlas[("MongoDB Atlas\ndb: tracepilot")]
+  UI["React Dashboard (:5173)\nAxios + Socket.IO Client"] <-- "HTTP-only JWT Cookie" --> API
+```
+
+---
+
+## 6. Project Structure
 
 ```text
 TracePilot/
-├── .gitignore
 ├── README.md
 ├── LEARNING.md
-├── sdk/                        # Local zero-dependency Express SDK (@tracepilot/express)
-│   ├── package.json
+├── render.yaml                  # Render backend blueprint (placeholders only)
+├── docs/                        # ARCHITECTURE, API, DATABASE, DEPLOYMENT,
+│                                # INTERVIEW, CODE_WALKTHROUGH, RESUME, DEMO_GUIDE
+├── sdk/                         # Local zero-dependency @tracepilot/express SDK
 │   ├── index.js
-│   └── README.md
-├── client/                     # React 18 + Vite + Tailwind + Axios + Recharts + Socket.IO Client
-│   ├── .env.example
 │   ├── package.json
-│   └── src/
-│       ├── components/         # Navbar, Sidebar, MetricCard, DataTable, Charts, EmptyWorkspace
-│       ├── context/AuthContext.jsx
-│       ├── data/mockData.js    # ShopAPI Demo Mode only
-│       ├── pages/              # Landing, Auth, Overview, LiveRequests, Endpoints, Performance,
-│       │                       # Errors, ServerHealth, Database, Deployments, Alerts, Projects,
-│       │                       # ApiKeys, Settings, Documentation
-│       └── services/           # api.js (Axios), socket.js (Socket.IO Client)
-└── server/                     # Node.js + Express (ES modules) + Mongoose 9 + Socket.IO
+│   ├── README.md
+│   └── tests/sdk.test.js
+├── examples/shop-api/           # Standalone Express + Mongoose example app
+│   ├── server.js
+│   ├── models/                  # Product, Order (DB: tracepilot_shop_example)
+│   ├── routes/apiRoutes.js
+│   ├── public/                  # Vanilla JS dark control panel
+│   ├── scripts/generateTraffic.js
+│   └── README.md
+├── server/                      # Express + Socket.IO + Mongoose backend
+│   ├── server.js
+│   ├── .env.example
+│   ├── config/db.js
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/                  # 10 Mongoose models (7d/30d TTL retention)
+│   ├── routes/
+│   ├── services/                # socket.js, alertEvaluator.js
+│   ├── utils/apiKey.js
+│   └── tests/analytics.test.js
+└── client/                      # React + Vite + Tailwind dashboard
+    ├── vercel.json              # SPA rewrite rule for client-side routing
+    ├── vite.config.js           # Vendor manualChunks code splitting
     ├── .env.example
-    ├── package.json
-    ├── server.js
-    ├── config/db.js
-    ├── controllers/            # auth, project, apiKey, ingest, monitoring, alert, deployment
-    ├── middleware/             # authMiddleware, errorMiddleware
-    ├── models/                 # User, Project, ApiKey, RequestEvent, ErrorLog, ServerMetric,
-    │                           # DbMetric, AlertRule, AlertHistory, Deployment
-    ├── routes/                 # authRoutes, projectRoutes, ingestRoutes, monitoringRoutes
-    ├── services/               # socket.js, alertEvaluator.js
-    └── utils/apiKey.js         # Native crypto key generator, SHA-256 hash & verifyApiKey()
+    └── src/
 ```
 
 ---
 
-## MongoDB Collections & Indexes (`db: tracepilot`)
+## 7. Prerequisites & Environment Variables
 
-- `users`: unique normalized `email`, bcrypt `password` (`select: false`), `passwordChangedAt`.
-- `projects`: `{ ownerId: 1, createdAt: -1 }`.
-- `apikeys`: unique `keyHash` (`select: false`), `{ projectId: 1, createdAt: -1 }`.
-- `requestevents`: unique `eventId`, `{ projectId: 1, timestamp: -1 }`, `{ projectId: 1, method: 1, endpoint: 1, timestamp: -1 }`, **7-day TTL** on `timestamp`.
-- `errorlogs`: unique `{ projectId: 1, fingerprint: 1 }`, `{ projectId: 1, status: 1, lastSeen: -1 }`, **30-day TTL** on `lastSeen`.
-- `servermetrics`: unique `eventId`, `{ projectId: 1, timestamp: -1 }`, **7-day TTL** on `timestamp`.
-- `dbmetrics`: unique `eventId`, `{ projectId: 1, timestamp: -1 }`, `{ projectId: 1, modelName: 1, timestamp: -1 }`, **7-day TTL** on `timestamp`.
-- `alertrules`: `{ projectId: 1, createdAt: -1 }`.
-- `alerthistories`: `{ projectId: 1, triggeredAt: -1 }`, **30-day TTL** on `triggeredAt`.
-- `deployments`: `{ projectId: 1, deployedAt: -1 }`.
+- **Node.js** `>= 18.0.0` (verified on `v24.12.0`)
+- **MongoDB Atlas** account (with current IP added to IP Access List)
+
+Configure `.env` files from the provided examples (never commit `.env`):
+- `server/.env` (from `server/.env.example`): `PORT=5000`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, `NODE_ENV=development` (optional `COOKIE_SAME_SITE`).
+- `client/.env` (from `client/.env.example`): `VITE_API_BASE_URL=http://localhost:5000/api`.
+- `examples/shop-api/.env` (from `examples/shop-api/.env.example`): `PORT=5001`, `TRACEPILOT_API_KEY`, `TRACEPILOT_ENDPOINT=http://localhost:5000/api/ingest/events`, `MONGODB_URI`, `NODE_ENV=development`.
 
 ---
 
-## Running Locally
+## 8. Running Locally (Windows PowerShell)
 
-```bash
-# Terminal 1 — Backend (configure server/.env from server/.env.example first)
-cd server
+```powershell
+# Terminal 1 — TracePilot Backend (:5000)
+Set-Location "d:\2026\TracePilot\server"
 npm install
 npm run dev
 
-# Terminal 2 — Frontend
-cd client
+# Terminal 2 — TracePilot Frontend (:5173)
+Set-Location "d:\2026\TracePilot\client"
 npm install
 npm run dev
+
+# Terminal 3 — Optional Standalone ShopAPI Example (:5001)
+Set-Location "d:\2026\TracePilot\examples\shop-api"
+npm install
+npm start
 ```
 
-- Frontend: `http://localhost:5173`
+- Dashboard: `http://localhost:5173` (or `/demo` for isolated mock mode)
 - Backend Health API: `http://localhost:5000/api/health`
-- SDK local installation example: `npm install ../TracePilot/sdk` (see [sdk/README.md](./sdk/README.md)).
+- ShopAPI Control Panel: `http://localhost:5001`
 
-## Privacy & Security Highlights
+---
 
-- JWT stored exclusively in HTTP-only cookies (`SameSite`, `Secure` in production) with CSRF origin verification.
-- API keys use `crypto.randomBytes(32)` (`tp_live_...`), stored only as SHA-256 hashes, shown once upon creation.
-- Ingestion derives `projectId` strictly from the verified API key (never trusts client payloads).
-- Never stores passwords, `Authorization` headers, cookies, request/response bodies, query strings, or database documents.
-- Socket.IO verifies HTTP-only cookie authentication and project ownership before joining rooms.
-- `ShopAPI` Demo Mode stays completely isolated from real user accounts and backend data.
+## 9. SDK Integration Example (Local Package)
+
+```powershell
+npm install ../../sdk
+```
+
+```js
+const mongoose = require('mongoose');
+const createTracePilot = require('@tracepilot/express');
+
+const monitor = createTracePilot({
+  apiKey: process.env.TRACEPILOT_API_KEY,
+  endpoint: process.env.TRACEPILOT_ENDPOINT,
+  environment: process.env.NODE_ENV || 'development',
+  version: '1.0.0',
+});
+
+// Register Mongoose plugin BEFORE requiring/compiling models
+monitor.monitorMongoose(mongoose);
+
+app.use(monitor);
+// ...your routes...
+app.use(monitor.captureError);
+```
+
+See [sdk/README.md](./sdk/README.md) and [examples/shop-api/README.md](./examples/shop-api/README.md).
+
+---
+
+## 10. Security, Privacy & API Overview
+
+- Full API reference: [docs/API.md](./docs/API.md)
+- Database schema & TTL indexes: [docs/DATABASE.md](./docs/DATABASE.md)
+- System architecture & sequence diagrams: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **Privacy**: Never captures passwords, `Authorization` headers, cookies, request/response bodies, query strings, or database documents.
+- **Auth & Tenant Isolation**: HTTP-only JWT cookies, bcrypt passwords, `passwordChangedAt` invalidation, CSRF `Origin` checks, rate limiting, SHA-256 hashed API keys (`crypto.randomBytes(32)` + `timingSafeEqual`), and server-derived `projectId`.
+
+---
+
+## 11. Testing & Actual Verified Results
+
+```powershell
+Set-Location "d:\2026\TracePilot\server"; npm test
+Set-Location "d:\2026\TracePilot\sdk"; npm test
+Set-Location "d:\2026\TracePilot\client"; npm run build
+```
+
+- **Server unit tests**: `8/8 PASS` (`calculatePercentile`, `parseTimeRange`, API key generation/hashing/rejection).
+- **SDK unit & reliability tests**: `4/4 PASS` (normalization & header omission, error redaction, unreachable collector resilience, `maxQueueSize` bounded queue drop).
+- **ShopAPI integration test (Atlas)**: `9/9 PASS` (requests, errors with secret redaction, Mongoose ops, DB isolation, control panel zero-secret exposure, cleanup).
+- **ShopAPI prod guard**: `PASS` (`NODE_ENV=production` returns `403` on `/api/demo/*`, `200` on `/api/health`).
+- **Browser regression (`http://localhost:5173`)**: `PASS` across `1920`, `1280`, `768`, `390px` with `0` console errors, `0` failed requests, and `0` horizontal overflow.
+- **Frontend production build**: `PASS` (**main JavaScript chunk** reduced `981.01 kB` → `188.87 kB`, `80.7%` smaller main chunk only — total app size is split across lazy route & vendor chunks; zero >500 kB warnings).
+- **Dependency audits (`npm audit`)**: `0` vulnerabilities in `server/`, `client/`, and `examples/shop-api/`; `0` dependencies in `sdk/`.
+- **Bounded local SDK overhead** (Node `v24.12.0`, 500 sequential localhost requests, stub collector — not a production-scale benchmark): baseline `0.456ms` avg (`0.703ms` P95) vs. with SDK `0.822ms` avg (`1.164ms` P95), `+0.366ms` avg overhead.
+
+---
+
+## 12. Known Limitations & Future Improvements
+
+- Regex-based sanitization cannot guarantee redaction of every possible arbitrary secret.
+- Nearest-rank percentiles buffer durations per bucket; high-traffic systems should move to approximate histograms (t-digest/HdrHistogram).
+- Single-instance alert scheduler pauses on sleeping free tiers and requires distributed locking if scaled horizontally.
+- Cross-origin cookies require `SameSite=None` + `Secure` (prefer same-site custom domains in production).
+- Future ideas: npm publishing (after thorough review), OpenTelemetry exporter, distributed alert workers, multi-user team roles.
+
+---
+
+## 13. Documentation Index
+
+- [LEARNING.md](./LEARNING.md) — Beginner-friendly technical guide
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Architecture & Mermaid diagrams
+- [docs/API.md](./docs/API.md) — Complete REST & Socket.IO reference
+- [docs/DATABASE.md](./docs/DATABASE.md) — Collections, indexes & TTL retention
+- [docs/CODE_WALKTHROUGH.md](./docs/CODE_WALKTHROUGH.md) — File-by-file study guide
+- [docs/INTERVIEW.md](./docs/INTERVIEW.md) — Pitches + 52 Q&A
+- [docs/RESUME.md](./docs/RESUME.md) — Honest ATS resume & LinkedIn copy
+- [docs/DEMO_GUIDE.md](./docs/DEMO_GUIDE.md) — 5-minute demo + Atlas fallback
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Production deployment prep

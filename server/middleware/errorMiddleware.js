@@ -12,8 +12,17 @@ export function notFound(req, res, next) {
 
 // Global Express error handler (must have 4 arguments: err, req, res, next)
 export function errorHandler(err, req, res, _next) {
-  let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
+  let statusCode =
+    res.statusCode && res.statusCode !== 200
+      ? res.statusCode
+      : err.statusCode || err.status || 500;
   let message = err.message || 'Internal server error';
+
+  // Express body-parser payload limit exceeded
+  if (err.type === 'entity.too.large' || statusCode === 413) {
+    statusCode = 413;
+    message = 'Request payload exceeds the allowed size limit.';
+  }
 
   // Mongoose invalid ObjectId error
   if (err.name === 'CastError') {

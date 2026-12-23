@@ -39,7 +39,7 @@ const monitor = tracepilot({
   captureStack: false, // Set true only if you explicitly want sanitized stack traces
 });
 
-// 1. Optional: monitor Mongoose operations (metadata only, never documents or query values)
+// 1. Register Mongoose plugin BEFORE compiling/requiring models
 monitor.monitorMongoose(mongoose);
 
 // 2. Attach request & process health middleware before routes

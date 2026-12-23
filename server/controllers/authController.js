@@ -18,11 +18,18 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
  */
 function getCookieOptions(remember = true) {
   const isProduction = process.env.NODE_ENV === 'production';
+  const configuredSameSite = (process.env.COOKIE_SAME_SITE || '').toLowerCase();
+  const validSameSite = ['strict', 'lax', 'none'].includes(configuredSameSite)
+    ? configuredSameSite
+    : isProduction
+      ? 'strict'
+      : 'lax';
 
   const options = {
     httpOnly: true, // Prevents JavaScript access to the token (mitigates XSS)
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    // SameSite=None requires Secure=true in modern browsers
+    secure: isProduction || validSameSite === 'none',
+    sameSite: validSameSite,
     path: '/',
   };
 
@@ -160,14 +167,8 @@ export async function login(req, res, next) {
  * Clears the HTTP-only authentication cookie.
  */
 export function logout(req, res) {
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  res.clearCookie(AUTH_COOKIE_NAME, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/',
-  });
+  const { maxAge: _maxAge, ...clearOpts } = getCookieOptions(false);
+  res.clearCookie(AUTH_COOKIE_NAME, clearOpts);
 
   return res.status(200).json({
     success: true,
@@ -276,13 +277,8 @@ export async function changePassword(req, res, next) {
     await user.save();
 
     // Clear the current cookie so the user re-authenticates cleanly with the new password
-    const isProduction = process.env.NODE_ENV === 'production';
-    res.clearCookie(AUTH_COOKIE_NAME, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'strict' : 'lax',
-      path: '/',
-    });
+    const { maxAge: _maxAge, ...clearOpts } = getCookieOptions(false);
+    res.clearCookie(AUTH_COOKIE_NAME, clearOpts);
 
     return res.status(200).json({
       success: true,
