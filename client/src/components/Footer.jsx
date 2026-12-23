@@ -15,7 +15,7 @@ export default function Footer() {
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#27272A] bg-[#141417] px-3 py-1 text-xs text-[#A1A1AA]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]" />
-              Built for Node.js &amp; Express.js · SDK Planned
+              Built for Node.js &amp; Express.js · Local SDK Available
             </div>
           </div>
 
@@ -78,7 +78,7 @@ export default function Footer() {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-[#27272A] pt-6 text-xs text-[#71717A] sm:flex-row sm:items-center">
           <p>© 2026 TracePilot. Built as a student engineering project (MERN roadmap).</p>
-          <p className="mono-text">Phase 3 Planned: Projects · API Keys · @tracepilot/express SDK</p>
+          <p className="mono-text">Local SDK: npm install ../TracePilot/sdk · Not published to npm</p>
         </div>
       </div>
     </footer>

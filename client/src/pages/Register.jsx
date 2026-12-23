@@ -86,7 +86,7 @@ export default function Register() {
         </div>
 
         <p className="relative text-xs text-[#71717A]">
-          Real monitoring SDK &amp; project ingestion are planned for Phase 3.
+          Real-time analytics, error tracking, alerts, and local SDK included.
         </p>
       </div>
 
@@ -101,7 +101,7 @@ export default function Register() {
 
           <h1 className="text-2xl font-semibold tracking-tight text-[#FAFAFA]">Create account</h1>
           <p className="mt-1.5 text-sm text-[#A1A1AA]">
-            Get started with TracePilot. Real monitoring ingestion launches in Phase 3.
+            Create your TracePilot account to monitor your Node.js and Express.js applications.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>

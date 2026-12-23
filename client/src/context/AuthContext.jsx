@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { initialProjects } from '../data/mockData';
 import {
   registerUser,
@@ -7,6 +7,11 @@ import {
   fetchCurrentUser,
   updateUserProfile,
   changeUserPassword,
+  fetchProjects,
+  createProjectApi,
+  updateProjectApi,
+  deleteProjectApi,
+  getApiErrorMessage,
 } from '../services/api';
 
 /**
@@ -16,18 +21,40 @@ import {
  *
  * 1. Real Authenticated User (user !== null, isDemo === false)
  *    - Verified with GET /api/auth/me using an HTTP-only JWT cookie.
- *    - Never stores JWT or passwords in localStorage.
- *    - Starts with an empty project list (real project APIs arrive in Phase 3).
+ *    - Loads real projects from GET /api/projects (MongoDB Atlas).
+ *    - Persists only the selected project ID (non-sensitive), always validated
+ *      against the user's actual project list.
+ *    - Never stores JWT tokens, passwords, or raw API keys in localStorage.
  *
  * 2. Demo User (user === null, isDemo === true)
  *    - Uses only client-side mock data (ShopAPI sample project).
  *    - Never calls protected backend APIs or accesses real user data.
- *    - Non-sensitive flag `tracepilot_demo_mode` is saved in sessionStorage.
  */
 const AuthContext = createContext(null);
 
 const DEMO_FLAG_KEY = 'tracepilot_demo_mode';
 const DEMO_PROJECTS_KEY = 'tracepilot_demo_projects_shopapi';
+const SELECTED_PROJECT_KEY = 'tracepilot_selected_project_id';
+
+function readSavedProjectId() {
+  try {
+    return localStorage.getItem(SELECTED_PROJECT_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSavedProjectId(id) {
+  try {
+    if (id) {
+      localStorage.setItem(SELECTED_PROJECT_KEY, id);
+    } else {
+      localStorage.removeItem(SELECTED_PROJECT_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -40,6 +67,11 @@ export function AuthProvider({ children }) {
   });
   const [authLoading, setAuthLoading] = useState(true);
 
+  // Real user MongoDB projects
+  const [realProjects, setRealProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState('');
+
   // Demo projects are stored separately and only used when isDemo === true
   const [demoProjects, setDemoProjects] = useState(() => {
     try {
@@ -50,7 +82,8 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const [selectedProjectId, setSelectedProjectId] = useState(
+  const [selectedProjectId, setSelectedProjectIdState] = useState(() => readSavedProjectId());
+  const [demoSelectedProjectId, setDemoSelectedProjectId] = useState(
     () => (initialProjects[0] ? initialProjects[0].id : 'shopapi')
   );
   const [timeRange, setTimeRange] = useState('24h');
@@ -66,7 +99,41 @@ export function AuthProvider({ children }) {
     }
   }, [demoProjects, isDemo]);
 
-  // On initial app load, check if the browser already has a valid HTTP-only auth cookie.
+  // Helper that picks a valid selected project from the user's real list
+  const syncSelectedRealProject = useCallback((projectList, preferredId) => {
+    if (!projectList || projectList.length === 0) {
+      setSelectedProjectIdState('');
+      writeSavedProjectId('');
+      return;
+    }
+    const candidate = preferredId || readSavedProjectId();
+    const exists = projectList.some((p) => p.id === candidate);
+    const nextId = exists ? candidate : projectList[0].id;
+    setSelectedProjectIdState(nextId);
+    writeSavedProjectId(nextId);
+  }, []);
+
+  // Load real user's projects from MongoDB
+  const refreshProjects = useCallback(async () => {
+    if (isDemo) return [];
+    setProjectsLoading(true);
+    setProjectsError('');
+    try {
+      const data = await fetchProjects();
+      const list = data?.projects || [];
+      setRealProjects(list);
+      syncSelectedRealProject(list);
+      return list;
+    } catch (err) {
+      setProjectsError(getApiErrorMessage(err, 'Failed to load projects.'));
+      setRealProjects([]);
+      return [];
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, [isDemo, syncSelectedRealProject]);
+
+  // Check if browser already has a valid HTTP-only auth cookie on startup.
   // Demo users do NOT call protected backend endpoints.
   useEffect(() => {
     let cancelled = false;
@@ -74,6 +141,7 @@ export function AuthProvider({ children }) {
     async function loadSession() {
       if (isDemo) {
         setUser(null);
+        setRealProjects([]);
         setAuthLoading(false);
         return;
       }
@@ -82,11 +150,29 @@ export function AuthProvider({ children }) {
         const data = await fetchCurrentUser();
         if (!cancelled && data?.user) {
           setUser(data.user);
+          // Fetch real user's projects immediately after session verification
+          setProjectsLoading(true);
+          try {
+            const projData = await fetchProjects();
+            if (!cancelled) {
+              const list = projData?.projects || [];
+              setRealProjects(list);
+              syncSelectedRealProject(list);
+              setProjectsError('');
+            }
+          } catch (err) {
+            if (!cancelled) {
+              setProjectsError(getApiErrorMessage(err, 'Failed to load projects.'));
+            }
+          } finally {
+            if (!cancelled) setProjectsLoading(false);
+          }
         }
       } catch {
-        // 401 or offline backend simply means no active real session
         if (!cancelled) {
           setUser(null);
+          setRealProjects([]);
+          setSelectedProjectIdState('');
         }
       } finally {
         if (!cancelled) {
@@ -100,13 +186,26 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [isDemo]);
+  }, [isDemo, syncSelectedRealProject]);
 
-  // Real users start with an empty workspace (no fake ShopAPI stats shown as real)
-  const projects = isDemo ? demoProjects : [];
+  // Public project selector setter (isolated per mode)
+  function setSelectedProjectId(id) {
+    if (isDemo) {
+      setDemoSelectedProjectId(id);
+      return;
+    }
+    const isValid = realProjects.some((p) => p.id === id);
+    if (isValid) {
+      setSelectedProjectIdState(id);
+      writeSavedProjectId(id);
+    }
+  }
+
+  const projects = isDemo ? demoProjects : realProjects;
+  const activeProjectId = isDemo ? demoSelectedProjectId : selectedProjectId;
   const activeProject = isDemo
-    ? demoProjects.find((p) => p.id === selectedProjectId) || demoProjects[0] || null
-    : null;
+    ? demoProjects.find((p) => p.id === demoSelectedProjectId) || demoProjects[0] || null
+    : realProjects.find((p) => p.id === selectedProjectId) || realProjects[0] || null;
 
   const isAuthenticated = Boolean(user);
   const canAccessDashboard = isAuthenticated || isDemo;
@@ -121,6 +220,9 @@ export function AuthProvider({ children }) {
     const data = await registerUser({ name, email, password });
     setIsDemo(false);
     setUser(data.user);
+    setRealProjects([]);
+    setSelectedProjectIdState('');
+    writeSavedProjectId('');
     return data;
   }
 
@@ -134,12 +236,26 @@ export function AuthProvider({ children }) {
     const data = await loginUser({ email, password, remember });
     setIsDemo(false);
     setUser(data.user);
+    setProjectsLoading(true);
+    try {
+      const projData = await fetchProjects();
+      const list = projData?.projects || [];
+      setRealProjects(list);
+      syncSelectedRealProject(list);
+      setProjectsError('');
+    } catch {
+      setRealProjects([]);
+      setSelectedProjectIdState('');
+    } finally {
+      setProjectsLoading(false);
+    }
     return data;
   }
 
-  // Enter isolated Demo Mode (never calls backend auth APIs)
+  // Enter isolated Demo Mode (never calls backend auth or project APIs)
   function loginAsDemo() {
     setUser(null);
+    setRealProjects([]);
     setIsDemo(true);
     setAuthLoading(false);
     try {
@@ -148,7 +264,7 @@ export function AuthProvider({ children }) {
       // Ignore storage errors
     }
     if (demoProjects.length > 0) {
-      setSelectedProjectId(demoProjects[0].id);
+      setDemoSelectedProjectId(demoProjects[0].id);
     }
   }
 
@@ -169,6 +285,10 @@ export function AuthProvider({ children }) {
       await logoutUser();
     } finally {
       setUser(null);
+      setRealProjects([]);
+      setSelectedProjectIdState('');
+      writeSavedProjectId('');
+      setGlobalSearch('');
     }
   }
 
@@ -189,39 +309,88 @@ export function AuthProvider({ children }) {
     }
     const data = await changeUserPassword({ currentPassword, newPassword });
     setUser(null);
+    setRealProjects([]);
+    setSelectedProjectIdState('');
+    writeSavedProjectId('');
     return data;
   }
 
-  // Demo-only project helpers (real project CRUD arrives in Phase 3)
-  function addProject(project) {
-    if (!isDemo) return null;
-    const newProject = {
-      ...project,
-      id: `proj_${Date.now()}`,
-      status: 'healthy',
-      requests24h: 0,
-      avgLatency: 0,
-      errorRate: 0,
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-    setDemoProjects((prev) => [...prev, newProject]);
-    return newProject;
+  // Create project (real MongoDB API for authenticated users, local state for Demo Mode)
+  async function addProject(project) {
+    if (isDemo) {
+      const newProject = {
+        ...project,
+        id: `proj_${Date.now()}`,
+        status: 'healthy',
+        requests24h: 0,
+        avgLatency: 0,
+        errorRate: 0,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setDemoProjects((prev) => [...prev, newProject]);
+      setDemoSelectedProjectId(newProject.id);
+      return newProject;
+    }
+
+    const data = await createProjectApi({
+      name: project.name,
+      description: project.description,
+      environment: project.environment,
+    });
+    const created = data.project;
+    setRealProjects((prev) => [created, ...prev]);
+    setSelectedProjectIdState(created.id);
+    writeSavedProjectId(created.id);
+    return created;
   }
 
-  function updateProject(id, updates) {
-    if (!isDemo) return;
-    setDemoProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+  // Update project (real MongoDB API or local Demo Mode)
+  async function updateProject(id, updates) {
+    if (isDemo) {
+      setDemoProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+      return;
+    }
+
+    const data = await updateProjectApi(id, updates);
+    const updated = data.project;
+    setRealProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
+    return updated;
   }
 
-  function deleteProject(id) {
-    if (!isDemo) return;
-    setDemoProjects((prev) => {
+  // Delete project (real MongoDB API deletes associated keys first; resets selection safely)
+  async function deleteProject(id) {
+    if (isDemo) {
+      setDemoProjects((prev) => {
+        const next = prev.filter((p) => p.id !== id);
+        if (demoSelectedProjectId === id) {
+          setDemoSelectedProjectId(next[0]?.id || '');
+        }
+        return next;
+      });
+      return;
+    }
+
+    const data = await deleteProjectApi(id);
+    setRealProjects((prev) => {
       const next = prev.filter((p) => p.id !== id);
-      if (selectedProjectId === id && next.length > 0) {
-        setSelectedProjectId(next[0].id);
+      if (selectedProjectId === id) {
+        syncSelectedRealProject(next);
       }
       return next;
     });
+    return data;
+  }
+
+  // Keep activeProjectKeyCount synced cleanly when keys are generated/revoked
+  function adjustProjectKeyCount(projectId, delta) {
+    if (isDemo) return;
+    setRealProjects((prev) =>
+      prev.map((p) =>
+        p.id === projectId
+          ? { ...p, activeKeyCount: Math.max(0, (p.activeKeyCount || 0) + delta) }
+          : p
+      )
+    );
   }
 
   const value = {
@@ -237,12 +406,16 @@ export function AuthProvider({ children }) {
     updateProfile,
     changePassword,
     projects,
+    projectsLoading,
+    projectsError,
+    refreshProjects,
     activeProject,
-    selectedProjectId,
+    selectedProjectId: activeProjectId,
     setSelectedProjectId,
     addProject,
     updateProject,
     deleteProject,
+    adjustProjectKeyCount,
     timeRange,
     setTimeRange,
     globalSearch,

@@ -28,6 +28,8 @@ import {
 import Logo from './Logo';
 import EmptyWorkspace from './EmptyWorkspace';
 import { useAuth } from '../context/AuthContext';
+import { fetchAlertHistory, markAlertsReadApi } from '../services/api';
+import { getSocket, disconnectSocket } from '../services/socket';
 
 const navGroups = [
   {
@@ -79,6 +81,7 @@ export default function Sidebar() {
   const [projectOpen, setProjectOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [alertFeed, setAlertFeed] = useState([]);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -111,9 +114,61 @@ export default function Sidebar() {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  // Load real alert notifications & subscribe to live Socket.IO alerts for active project
+  useEffect(() => {
+    if (isDemo || !activeProject?.id) {
+      setAlertFeed([]);
+      if (isDemo) disconnectSocket();
+      return;
+    }
+
+    let cancelled = false;
+    fetchAlertHistory(activeProject.id)
+      .then((data) => {
+        if (!cancelled) setAlertFeed(data?.history || []);
+      })
+      .catch(() => {
+        if (!cancelled) setAlertFeed([]);
+      });
+
+    const socket = getSocket();
+    const join = () => socket.emit('project:join', activeProject.id);
+    if (socket.connected) join();
+    socket.on('connect', join);
+
+    const onAlert = (alert) => {
+      setAlertFeed((prev) => [{ ...alert, read: false }, ...prev.slice(0, 19)]);
+    };
+    socket.on('alert:triggered', onAlert);
+
+    return () => {
+      cancelled = true;
+      socket.off('connect', join);
+      socket.off('alert:triggered', onAlert);
+    };
+  }, [isDemo, activeProject?.id]);
+
   async function handleLogout() {
+    disconnectSocket();
     await logout();
     navigate('/login');
+  }
+
+  const unreadAlerts = !isDemo && alertFeed.some((a) => !a.read);
+
+  async function handleOpenNotifications() {
+    const next = !notifOpen;
+    setNotifOpen(next);
+    setProjectOpen(false);
+    setProfileOpen(false);
+    if (next && !isDemo && activeProject?.id && unreadAlerts) {
+      try {
+        await markAlertsReadApi(activeProject.id);
+        setAlertFeed((prev) => prev.map((a) => ({ ...a, read: true })));
+      } catch {
+        // Ignore read receipt failures
+      }
+    }
   }
 
   function renderNavContent(isMobile = false) {
@@ -260,7 +315,7 @@ export default function Sidebar() {
             </button>
 
             {/* Project Selector */}
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 type="button"
                 onClick={() => {
@@ -268,10 +323,10 @@ export default function Sidebar() {
                   setNotifOpen(false);
                   setProfileOpen(false);
                 }}
-                className="flex items-center gap-2 rounded-lg border border-[#27272A] bg-[#141417] px-3 py-1.5 text-sm text-[#FAFAFA] transition-colors hover:border-[#3F3F46]"
+                className="flex max-w-full items-center gap-2 overflow-hidden rounded-lg border border-[#27272A] bg-[#141417] px-3 py-1.5 text-sm text-[#FAFAFA] transition-colors hover:border-[#3F3F46]"
               >
                 <span
-                  className={`h-2 w-2 rounded-full ${
+                  className={`h-2 w-2 shrink-0 rounded-full ${
                     !activeProject
                       ? 'bg-[#71717A]'
                       : activeProject?.status === 'degraded'
@@ -279,15 +334,15 @@ export default function Sidebar() {
                       : 'bg-[#22C55E]'
                   }`}
                 />
-                <span className="max-w-[120px] truncate font-medium sm:max-w-[160px]">
+                <span className="max-w-[100px] truncate font-medium sm:max-w-[130px] lg:max-w-[160px]">
                   {activeProject ? activeProject.name : 'No projects yet'}
                 </span>
                 {activeProject && (
-                  <span className="hidden rounded bg-[#27272A] px-1.5 py-0.5 text-[10px] text-[#A1A1AA] sm:inline">
+                  <span className="hidden shrink-0 rounded bg-[#27272A] px-1.5 py-0.5 text-[10px] capitalize text-[#A1A1AA] md:inline">
                     {activeProject.environment}
                   </span>
                 )}
-                <ChevronDown className="h-3.5 w-3.5 text-[#71717A]" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
               </button>
 
               {projectOpen && (
@@ -297,7 +352,7 @@ export default function Sidebar() {
                   </p>
                   {projects.length === 0 ? (
                     <p className="px-2.5 py-2 text-xs text-[#71717A]">
-                      No projects yet. Real project creation arrives in Phase 3.
+                      No projects yet. Create one to generate API keys.
                     </p>
                   ) : (
                     projects.map((proj) => (
@@ -312,7 +367,9 @@ export default function Sidebar() {
                       >
                         <div className="min-w-0">
                           <p className="truncate font-medium text-[#FAFAFA]">{proj.name}</p>
-                          <p className="mono-text text-[11px] text-[#71717A]">{proj.environment}</p>
+                          <p className="mono-text text-[11px] capitalize text-[#71717A]">
+                            {proj.environment}
+                          </p>
                         </div>
                         {proj.id === selectedProjectId && (
                           <Check className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
@@ -326,7 +383,7 @@ export default function Sidebar() {
                       onClick={() => setProjectOpen(false)}
                       className="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#8B5CF6] hover:bg-[#8B5CF6]/10"
                     >
-                      {isDemo ? 'Manage demo projects →' : 'View Projects →'}
+                      {isDemo ? 'Manage demo projects →' : 'Manage projects →'}
                     </Link>
                   </div>
                 </div>
@@ -346,15 +403,16 @@ export default function Sidebar() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* Demo mode pill (only visible in Demo Mode) */}
             {isDemo && (
               <span
-                className="hidden items-center gap-1.5 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE] md:inline-flex"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-medium text-[#22D3EE]"
                 title="Isolated workspace using sample ShopAPI data"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]" />
-                Demo Mode
+                <span className="hidden sm:inline">Demo Mode</span>
+                <span className="sm:hidden">Demo</span>
               </span>
             )}
 
@@ -381,16 +439,14 @@ export default function Sidebar() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setNotifOpen((p) => !p);
-                  setProjectOpen(false);
-                  setProfileOpen(false);
-                }}
+                onClick={handleOpenNotifications}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#27272A] bg-[#141417] text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
                 aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" />
+                {(isDemo || unreadAlerts) && (
+                  <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" />
+                )}
               </button>
 
               {notifOpen && (
@@ -398,7 +454,7 @@ export default function Sidebar() {
                   <div className="flex items-center justify-between px-2 py-1.5">
                     <span className="text-xs font-semibold text-[#FAFAFA]">Notifications</span>
                     <span className="text-[11px] text-[#71717A]">
-                      {isDemo ? 'Demo Feed' : 'No alerts'}
+                      {isDemo ? 'Demo Feed' : `${alertFeed.length} recent`}
                     </span>
                   </div>
                   {isDemo ? (
@@ -413,9 +469,26 @@ export default function Sidebar() {
                         </div>
                       ))}
                     </div>
+                  ) : alertFeed.length > 0 ? (
+                    <div className="mt-1 max-h-72 divide-y divide-[#27272A] overflow-y-auto">
+                      {alertFeed.slice(0, 8).map((item) => (
+                        <div key={item.id} className="px-2 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-medium text-[#FAFAFA]">{item.ruleName}</p>
+                            <span className="mono-text text-[10px] text-[#71717A]">
+                              {new Date(item.triggeredAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#A1A1AA]">{item.message}</p>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
                     <p className="px-2 py-5 text-center text-xs text-[#71717A]">
-                      You&apos;re all caught up. Real alerts arrive in Phase 3+.
+                      No triggered alerts yet for this project.
                     </p>
                   )}
                 </div>
@@ -491,21 +564,15 @@ export default function Sidebar() {
         {/* Main Page Content */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {!isDemo &&
-          location.pathname !== '/dashboard/settings' &&
-          location.pathname !== '/dashboard/docs' ? (
+          projects.length === 0 &&
+          ![
+            '/dashboard/projects',
+            '/dashboard/api-keys',
+            '/dashboard/settings',
+            '/dashboard/docs',
+          ].includes(location.pathname) ? (
             <div className="py-8">
-              <EmptyWorkspace
-                title={
-                  location.pathname === '/dashboard'
-                    ? `Welcome, ${user?.name || 'Developer'}`
-                    : 'No monitoring data yet'
-                }
-                description={
-                  location.pathname === '/dashboard'
-                    ? 'Your TracePilot account is active and secured. Create Your First Project and live Express monitoring ingestion will be enabled in Phase 3.'
-                    : 'This section will populate once real project creation and the @tracepilot/express SDK are connected in Phase 3.'
-                }
-              />
+              <EmptyWorkspace hasProjects={false} />
             </div>
           ) : (
             <Outlet />

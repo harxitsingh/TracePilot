@@ -715,7 +715,7 @@ import tracepilot from '@tracepilot/express';
 const app = express();
 app.use(express.json());
 
-// Initialize TracePilot middleware (Planned)
+// Initialize TracePilot middleware (local package: npm install ../TracePilot/sdk)
 app.use(tracepilot({
   apiKey: process.env.TRACEPILOT_API_KEY,
   project: 'ShopAPI',
@@ -736,12 +736,12 @@ export const faqItems = [
   {
     question: 'Is this connected to a real backend right now?',
     answer:
-      'Authentication is now powered by a real Node.js, Express.js, and MongoDB backend using bcryptjs and HTTP-only JWT cookies. Real API monitoring ingestion, project CRUD, and the @tracepilot/express SDK are planned for Phase 3.',
+      'Yes. Authentication, project management, hashed API keys, telemetry ingestion, Socket.IO real-time streaming, error grouping, server health, Mongoose operation monitoring, alerts, and deployment comparison are all powered by Node.js, Express.js, and MongoDB Atlas. The @tracepilot/express SDK lives locally in sdk/ and is not published to npm.',
   },
   {
     question: 'How will TracePilot collect metrics from Express.js later?',
     answer:
-      'In a future phase, developers will install a lightweight Express middleware package. On each incoming request, it will record the HTTP method, route, status code, and elapsed time via res.on("finish") and asynchronously send batches to the TracePilot collector API.',
+      'Install the local Express middleware package (npm install ../TracePilot/sdk). On each incoming request, it records HTTP method, normalized route, status code, and monotonic hrtime duration via res.on("finish") and sends batches asynchronously to /api/ingest/events.',
   },
   {
     question: 'Why did you keep the tech stack simple?',

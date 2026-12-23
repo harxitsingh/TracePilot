@@ -21,10 +21,12 @@ export function errorHandler(err, req, res, _next) {
     message = 'Invalid resource identifier';
   }
 
-  // Mongoose duplicate key error (e.g., email already exists)
+  // Mongoose duplicate key error (e.g., email or unique hash already exists)
   if (err.code === 11000) {
     statusCode = 409;
-    message = 'An account with this email already exists';
+    message = err.keyPattern?.email
+      ? 'An account with this email already exists'
+      : 'A record with this unique value already exists';
   }
 
   // Mongoose schema validation error

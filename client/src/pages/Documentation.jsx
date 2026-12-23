@@ -29,14 +29,14 @@ export default function Documentation() {
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-3 py-1 text-xs text-[#22D3EE]">
           <BookOpen className="h-3.5 w-3.5" />
-          Documentation · SDK Planned
+          Documentation · Local SDK Guide
         </div>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#FAFAFA] sm:text-3xl">
           TracePilot Documentation
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-          Learn how TracePilot is designed to monitor Node.js and Express.js APIs, how to integrate
-          the planned SDK, and what each performance metric means.
+          Learn how TracePilot monitors Node.js and Express.js APIs, how to install the local SDK,
+          and what each performance metric means.
         </p>
       </div>
 
@@ -44,10 +44,12 @@ export default function Documentation() {
       <div className="flex items-start gap-3 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 p-4 text-sm">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" />
         <div className="text-xs leading-relaxed text-[#E4E4E7]">
-          <strong className="text-[#FAFAFA]">Planned Feature (Phase 3):</strong> User
-          authentication and MongoDB persistence are live in Phase 2. The{' '}
-          <code className="mono-text text-[#22D3EE]">@tracepilot/express</code> npm package and
-          real telemetry ingestion API are not published yet.
+          <strong className="text-[#FAFAFA]">Local SDK Package:</strong> TracePilot&apos;s backend,
+          real-time analytics, error tracking, server health, Mongoose monitoring, alerts, and
+          deployment comparison are all live. The{' '}
+          <code className="mono-text text-[#22D3EE]">@tracepilot/express</code> SDK lives locally in{' '}
+          <code className="mono-text text-[#FAFAFA]">sdk/</code> and is{' '}
+          <strong className="text-[#FAFAFA]">not published to npm</strong>.
         </div>
       </div>
 
@@ -63,7 +65,7 @@ export default function Documentation() {
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#A1A1AA]">
           <li>Create a project in the TracePilot dashboard (demo sample: ShopAPI).</li>
           <li>Generate a project API key under the API Keys page.</li>
-          <li>Install the planned Express middleware and attach it before your routes.</li>
+          <li>Install the local Express middleware (<code className="mono-text text-[#FAFAFA]">npm install ../TracePilot/sdk</code>) and attach it before your routes.</li>
           <li>Inspect requests, slow endpoints, errors, and version comparisons.</li>
         </ol>
       </section>
@@ -73,19 +75,19 @@ export default function Documentation() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[#FAFAFA]">2. Installation Guide</h2>
           <span className="rounded bg-[#27272A] px-2 py-0.5 text-[10px] font-medium uppercase text-[#A1A1AA]">
-            Planned · Future Phase
+            Local Package · Not on npm
           </span>
         </div>
         <div className="flex items-center justify-between rounded-lg border border-[#27272A] bg-[#09090B] px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Terminal className="h-4 w-4 text-[#8B5CF6]" />
             <code className="mono-text text-xs text-[#FAFAFA]">
-              npm install @tracepilot/express
+              npm install ../TracePilot/sdk
             </code>
           </div>
           <button
             type="button"
-            onClick={() => copy('npm install @tracepilot/express', 'install')}
+            onClick={() => copy('npm install ../TracePilot/sdk', 'install')}
             className="text-[#A1A1AA] hover:text-[#FAFAFA]"
             aria-label="Copy command"
           >

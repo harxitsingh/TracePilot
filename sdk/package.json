@@ -1,0 +1,11 @@
+{
+  "name": "@tracepilot/express",
+  "version": "0.1.0",
+  "description": "Lightweight local Express.js monitoring middleware SDK for TracePilot (NOT published to npm).",
+  "main": "index.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

@@ -218,7 +218,7 @@ React Form (Login.jsx)
 
 ### How Real Users & Demo Users Stay Isolated
 - **Demo Mode** sets a non-sensitive `sessionStorage` flag (`tracepilot_demo_mode = 'true'`), skips `GET /api/auth/me`, shows mock ShopAPI data, and disables real profile/password updates.
-- **Real Users** authenticate against MongoDB and see a clean empty workspace with **Create Your First Project (Phase 3)**—never fake monitoring statistics.
+- **Real Users** authenticate against MongoDB and start with a clean empty workspace until they create a project and send real telemetry using the local SDK — never fake monitoring statistics.
 
 ---
 
@@ -300,4 +300,169 @@ Phase 2 is **complete and verified** against live **MongoDB Atlas** (`db: tracep
   - Temporary test accounts were deleted after verification.
 - **Demo Isolation**: Demo Mode uses **ShopAPI** mock data and stays strictly separated from real MongoDB user accounts.
 - **Security Audit**: Resolved all 4 backend advisories cleanly without `npm audit fix --force` (`mongoose` upgraded to `^9.13.6` and `minimatch` overridden to `^11.0.21`). Both `server/` and `client/` report **`0 vulnerabilities`**.
-- **Phase 3 (Next)**: Real project management, API keys, `@tracepilot/express` middleware SDK, and live telemetry ingestion (*not started yet*).
+- **Next Phases (3–8)**: See Sections 16–27 below for the completed Project Management, API Keys, SDK, Real-Time Analytics, Error Tracking, Health/DB Monitoring, Alerts, and Deployment Tracking implementations.
+
+
+---
+
+# Phase 3: Project Management & Secure API Keys
+
+Phase 3 lets authenticated users create real MongoDB projects, switch between them across the dashboard, and generate/revoke/regenerate cryptographically secure **SHA-256 hashed API keys** — while keeping **ShopAPI** Demo Mode completely isolated.
+
+---
+
+## 16. Project Schema, API Key Schema & MongoDB Relationships
+
+- **`Project` (`server/models/Project.js`)**:
+  - `ownerId` (`ObjectId`, `ref: 'User'`, indexed) → links every project to one owning user (**One-to-Many**: one User owns many Projects).
+  - `name` (required, 2–80 chars), `description` (optional, max 300 chars), `environment` (`development` | `staging` | `production`), `timestamps: true`.
+  - Compound index `{ ownerId: 1, createdAt: -1 }` makes listing a user's projects fast.
+- **`ApiKey` (`server/models/ApiKey.js`)**:
+  - `projectId` (`ObjectId`, `ref: 'Project'`, indexed) → links every key to one project (**One-to-Many**: one Project has many API keys).
+  - `name`, `keyHash` (`unique`, `select: false` — never returned by normal queries), `keyPrefix` (safe masked prefix like `tp_live_a1b2c3d4`), `status` (`active` | `revoked`), `revokedAt`, `createdAt`.
+  - Compound index `{ projectId: 1, createdAt: -1 }` speeds up listing keys inside a project.
+- **Cascade Delete Safety**: In `DELETE /api/projects/:id`, we run `ApiKey.deleteMany({ projectId: project._id })` **before** deleting the project so no orphaned active keys are ever left behind in MongoDB.
+
+---
+
+## 17. Authentication vs Authorization & Project Ownership
+
+- **Authentication** (*Who are you?*): Handled by `protect` middleware verifying the HTTP-only JWT cookie and setting `req.user`.
+- **Authorization** (*Are you allowed to touch this resource?*): Handled by `findOwnedProject(projectId, req.user._id, res)` in `projectController.js`:
+  1. Invalid ObjectId → `400 Bad Request`
+  2. Project does not exist → `404 Not Found`
+  3. `project.ownerId !== req.user._id` → `403 Forbidden`
+- Every API key action also checks `{ _id: keyId, projectId: project._id }` so a user cannot revoke/regenerate a key from Project A using Project B's URL.
+
+---
+
+## 18. API Keys vs JWT, SHA-256 Hashing & Safe Rotation
+
+| Aspect | JWT (User Session) | API Key (Server-to-Server) |
+| --- | --- | --- |
+| Used by | Human user in browser | Express backend (local `@tracepilot/express` SDK) |
+| Storage on client | HTTP-only cookie | `.env` (`TRACEPILOT_API_KEY`) |
+| Storage in MongoDB | Not stored (stateless, signed with `JWT_SECRET`) | Stored as **SHA-256 hash only** (`keyHash`) |
+| Lifespan | 7 days (expires automatically) | Active until manually revoked or regenerated |
+
+- **Why SHA-256 instead of bcrypt for API keys?**
+  - Passwords chosen by humans are short/weak, so they need a *slow* salted hash (`bcryptjs`).
+  - API keys generated with `crypto.randomBytes(32)` already have **256 bits of random entropy** (impossible to brute-force), and we need fast deterministic lookup by hash on every future telemetry request.
+- **Key Generation & Verification (`server/utils/apiKey.js`)**:
+  - `generateRawApiKey()` → `tp_live_` + 64 random hex characters.
+  - `hashApiKey(rawKey)` → SHA-256 hex digest saved in `ApiKey.keyHash`.
+  - Raw key is returned **once** inside the `POST` response and never stored in MongoDB, `localStorage`, or logs.
+  - `verifyApiKey(rawKey)` hashes the incoming key, queries `{ keyHash, status: 'active' }`, and checks equality using `crypto.timingSafeEqual`.
+- **Safe Regeneration**: Inserts the **new** active key first; only after that succeeds does it mark the **old** key `revoked`. If revoking the old key fails, it deletes the new key cleanly so the user is never locked out.
+
+---
+
+## 19. Frontend-to-Backend Data Flow (Phase 3)
+
+1. `AuthContext.jsx` loads real projects via `GET /api/projects` right after `GET /api/auth/me` succeeds.
+2. Only the **selected project ID** (non-sensitive) is saved in `localStorage`, validated against the user's real project list, and cleared on logout.
+3. `Projects.jsx` supports Create, Edit, Search, and Delete confirmation modals wired to `/api/projects`.
+4. `ApiKeys.jsx` fetches masked keys for the active project, displays generated/regenerated secrets in a **one-time modal**, confirms Revoke & Regenerate actions, and includes a project-specific integration guide (SDK marked **Planned for Phase 4**).
+5. On monitoring pages, real users see `"No monitoring data yet. Connect your application to get started."` — never fake stats. Demo Mode (`ShopAPI`) stays strictly client-side.
+
+---
+
+## 20. Phase 3 Interview Questions & Short Answers
+
+**Q1: Why do you store only a SHA-256 hash of API keys instead of plaintext?**
+> If the database is ever leaked, attackers only see one-way hashes and cannot impersonate customer servers. The raw key is returned once at creation time.
+
+**Q2: What is the difference between authentication and authorization?**
+> Authentication verifies identity (JWT cookie → `req.user`). Authorization checks permissions (verifying `project.ownerId` matches `req.user._id` before reading, editing, or deleting).
+
+**Q3: Why use `crypto.randomBytes(32)` instead of `Math.random()`?**
+> `Math.random()` is not cryptographically secure and can be predicted. `crypto.randomBytes(32)` uses OS-level randomness to produce 256 bits of unpredictable entropy.
+
+**Q4: Why does `regenerateApiKey` create the new key before revoking the old key?**
+> If the database write fails while creating the new key, the existing active key stays intact instead of causing an outage. If revoking the old key fails afterward, we roll back by deleting the new key.
+
+**Q5: Why should project deletion remove associated API keys first?**
+> To avoid orphaned active API keys remaining in MongoDB after their parent project no longer exists.
+
+
+---
+
+# Phases 4–8: SDK, Real-Time Analytics, Errors, Health, DB, Alerts & Deployments
+
+## 21. Express Middleware & Monitoring SDK (`sdk/index.js`)
+
+`@tracepilot/express` is a **local, zero-dependency** Express middleware package (NOT published to npm yet):
+- Uses `process.hrtime.bigint()` (a monotonic clock unaffected by system time adjustments) to measure exact request duration in milliseconds.
+- Attaches to `res.on('finish')` so it records status code and duration **after** the response leaves the server — never blocking normal requests.
+- Buffers events in a **bounded in-memory queue**, sends batches via native `fetch` with `AbortController` timeouts and limited retries, and `.unref()`s its timers so the monitored app can shut down cleanly.
+- **Privacy by design**: Never reads or sends passwords, `Authorization` headers, cookies, payment fields, request/response bodies, query strings, or database documents.
+
+---
+
+## 22. Telemetry Ingestion & Event Batching (`POST /api/ingest/events`)
+
+1. The SDK sends `{ events: [...] }` with header `x-tracepilot-key: tp_live_...`.
+2. Express verifies the key using `verifyApiKey()` (SHA-256 hash + `crypto.timingSafeEqual` + `status === 'active'`).
+3. `projectId` is derived **strictly from the verified API key record** — any client-supplied `projectId` is ignored.
+4. High-volume collections (`requestevents`, `servermetrics`, `dbmetrics`) enforce a **7-day MongoDB TTL index** (`expireAfterSeconds: 604800`) to conserve MongoDB Atlas Free Tier storage.
+5. Each event carries a unique `eventId` so retried batches never create duplicate rows.
+
+---
+
+## 23. MongoDB Aggregation, P95 / P99 Latency & Socket.IO
+
+- **MongoDB Aggregation Pipelines** (`$match` → `$group` → `$sort`) compute total requests, error rate, success rate, RPM, time-series buckets, and endpoint-level latency directly inside MongoDB.
+- **Nearest-Rank Percentiles (`P95`, `P99`)**:
+  - Sort all durations ascending: `[d0, d1, ..., dn-1]`.
+  - Pick index `ceil((p / 100) * n) - 1`.
+  - P95 exposes the slowest 5% of requests that averages easily hide.
+- **30-Day Retention Notice**: When a user selects `30d`, the API sets `exceedsRetention: true` and the dashboard honestly warns that stored telemetry is retained for 7 days.
+- **Authenticated Socket.IO (`server/services/socket.js`)**:
+  - Authenticates every handshake using the exact same HTTP-only JWT cookie (`tracepilot_token`).
+  - Verifies project ownership before allowing `socket.join('project:<id>')`.
+  - Leaves previous project rooms when switching projects so real-time events never leak across accounts or projects.
+
+---
+
+## 24. Error Fingerprinting (`ErrorLog`)
+
+- Express errors captured via `monitor.captureError` and HTTP `5xx` responses are normalized (stripping tokens, emails, connection strings, and numeric noise).
+- A deterministic **SHA-256 fingerprint** of `projectId | errorType | method | endpoint | normalizedMessage` groups identical occurrences into one `ErrorLog` record with `occurrences`, `firstSeen`, `lastSeen`, and `unresolved` / `resolved` status.
+- Stack traces are stored only when explicitly opted in via `captureStack: true`.
+
+---
+
+## 25. Process Health & Mongoose Operation Monitoring
+
+- **Process Health (`ServerMetric`)**: Uses native Node.js `process.cpuUsage()`, `process.memoryUsage()`, `process.uptime()`, and `perf_hooks.monitorEventLoopDelay()`. These are **process-level** metrics (only your Node.js process), not whole-machine OS stats.
+- **Mongoose Monitoring (`monitor.monitorMongoose(mongoose)`)**: Attaches lightweight `pre`/`post` schema hooks capturing ONLY `modelName`, `operation`, `durationMs`, `success`, `timestamp`, and `requestId` (via `AsyncLocalStorage`). Never captures documents, query values, or connection strings.
+
+---
+
+## 26. Alert Evaluation & Deployment Comparison
+
+- **Scheduled Alerts (`server/services/alertEvaluator.js`)**: Runs every 60 seconds using `.unref()`'d `setInterval`. Evaluates `error_rate`, `avg_latency`, `p95_latency`, `memory_mb`, and `missing_heartbeat` rules while respecting:
+  - `windowMinutes` (evaluation window)
+  - `minSamples` (avoids false alarms on tiny traffic)
+  - `cooldownMinutes` (prevents duplicate alert spam)
+- Triggered alerts write to `AlertHistory` and emit `alert:triggered` over Socket.IO to the project owner's notification bell.
+- **Deployment Tracking (`Deployment`)**: Stores version markers (`version`, `deployedAt`, `commitHash`, `description`, `windowMinutes`). Compares equal windows **before** and **after** `deployedAt`. Honestly flags `insufficientData` when either window has zero requests and explicitly notes that correlation does not prove causation.
+
+---
+
+## 27. Key Interview Questions (Phases 4–8)
+
+**Q1: Why use `process.hrtime.bigint()` instead of `Date.now()` for latency?**
+> `Date.now()` can jump forward/backward when the OS syncs its clock (NTP). `process.hrtime.bigint()` is monotonic and provides nanosecond precision.
+
+**Q2: Why derive `projectId` from the API key on the server instead of trusting `req.body.projectId`?**
+> A client could spoof any `projectId` in the JSON body to poison another user's dashboard. Deriving it from the verified API key guarantees strong tenant isolation.
+
+**Q3: Why do we set a 7-day TTL index on `RequestEvent`?**
+> Telemetry grows rapidly. A MongoDB TTL index automatically removes documents older than 7 days in the background without extra cron scripts, keeping Atlas Free Tier storage bounded.
+
+**Q4: How do you prevent Socket.IO from leaking live requests between users?**
+> Authenticate the WebSocket handshake with the HTTP-only JWT cookie, verify `Project.ownerId === socket.user._id` inside `project:join`, and leave prior `project:*` rooms on switch.
+
+**Q5: How does deployment comparison avoid misleading conclusions?**
+> It compares equal time windows immediately before and after the deploy timestamp, flags `insufficientData` when traffic is missing, and states that metric shifts show correlation rather than proven causation.

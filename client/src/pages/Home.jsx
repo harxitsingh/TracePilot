@@ -122,16 +122,16 @@ export default function Home() {
               <div className="flex min-w-0 items-center gap-2.5 text-left">
                 <Terminal className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
                 <code className="mono-text truncate text-xs text-[#FAFAFA]">
-                  npm install @tracepilot/express
+                  npm install ../TracePilot/sdk
                 </code>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="hidden rounded bg-[#27272A] px-1.5 py-0.5 text-[10px] text-[#A1A1AA] sm:inline">
-                  Planned
+                  Local SDK
                 </span>
                 <button
                   type="button"
-                  onClick={() => copyText('npm install @tracepilot/express', setCopiedInstall)}
+                  onClick={() => copyText('npm install ../TracePilot/sdk', setCopiedInstall)}
                   className="rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#1B1B1F] hover:text-[#FAFAFA]"
                   aria-label="Copy install command"
                 >
@@ -462,7 +462,7 @@ export default function Home() {
               {
                 step: '01',
                 title: 'Add the Express middleware',
-                desc: 'Mount the lightweight @tracepilot/express middleware before your routes (planned for Phase 2) with your project API key.',
+                desc: 'Mount the lightweight local @tracepilot/express middleware before your routes with your project API key.',
               },
               {
                 step: '02',
@@ -492,7 +492,7 @@ export default function Home() {
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 px-2.5 py-1 text-[11px] font-medium text-[#A78BFA]">
-              Planned SDK Integration
+              Local SDK · Not published to npm
             </span>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[#FAFAFA] sm:text-4xl">
               Drop-in setup for Node.js &amp; Express.js
