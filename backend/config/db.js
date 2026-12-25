@@ -11,7 +11,7 @@ export async function connectDB() {
 
   if (!mongoUri) {
     throw new Error(
-      'MONGO_URI is missing. Copy server/.env.example to server/.env and add your MongoDB Atlas URI.'
+      'MONGO_URI is missing. Copy backend/.env.example to backend/.env and add your MongoDB Atlas URI.'
     );
   }
 

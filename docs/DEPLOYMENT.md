@@ -8,8 +8,8 @@ TracePilot is **prepared for production deployment** — no hosting account has 
 
 | Layer | Recommended Host | Config File | Notes |
 | --- | --- | --- | --- |
-| **Frontend** (`client/`) | **Vercel** (or Netlify) | [`client/vercel.json`](../client/vercel.json) | Static Vite build with SPA rewrite `/(.*) -> /index.html` so direct refreshes on `/dashboard/*` work. |
-| **Backend** (`server/`) | **Render** (or Railway) | [`render.yaml`](../render.yaml) | Persistent Node.js server required for **Socket.IO WebSockets** and the **60s alert scheduler**. |
+| **Frontend** (`frontend/`) | **Vercel** (or Netlify) | [`frontend/vercel.json`](../frontend/vercel.json) | Static Vite build with SPA rewrite `/(.*) -> /index.html` so direct refreshes on `/dashboard/*` work. |
+| **Backend** (`backend/`) | **Render** (or Railway) | [`render.yaml`](../render.yaml) | Persistent Node.js server required for **Socket.IO WebSockets** and the **60s alert scheduler**. |
 | **Database** | **MongoDB Atlas** | — | Keep separate DBs (`tracepilot` vs `tracepilot_shop_example`). Use an IP access rule matching your backend host's egress IPs. |
 
 > [!NOTE]
@@ -19,7 +19,7 @@ TracePilot is **prepared for production deployment** — no hosting account has 
 
 ## 2. Required Environment Variables
 
-### Backend (`server/`) — never commit `.env`
+### Backend (`backend/`) — never commit `.env`
 | Variable | Production Requirement | Description |
 | --- | --- | --- |
 | `NODE_ENV` | `production` | Enables `trust proxy`, `Secure` cookies, production env validation, and hides stack traces in error responses. |
@@ -29,7 +29,7 @@ TracePilot is **prepared for production deployment** — no hosting account has 
 | `CLIENT_URL` | Required | Exact HTTPS frontend origin (no trailing slash, no wildcard `*`). Used for CORS & CSRF origin check. |
 | `COOKIE_SAME_SITE` | `strict` (same-site) or `none` (cross-domain) | `render.yaml` sets `none` for separate Vercel + Render domains. Requires HTTPS (`secure: true`). |
 
-### Frontend (`client/`) — only non-secret public variables
+### Frontend (`frontend/`) — only non-secret public variables
 | Variable | Example | Description |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | `https://tracepilot-api.onrender.com/api` | Used by both Axios (`api.js`) and Socket.IO (`socket.js` strips trailing `/api`). **Never put secrets in `VITE_*` variables.** |
@@ -42,15 +42,15 @@ TracePilot keeps JWTs strictly inside **HTTP-only cookies** (never `localStorage
 
 - **Same-site custom domains** (recommended, e.g., `app.example.com` + `api.example.com`): Set `COOKIE_SAME_SITE=strict` (or `lax`). Immune to third-party cookie blocking in Safari/Chrome.
 - **Different hosting domains** (e.g., `*.vercel.app` + `*.onrender.com`): Set `COOKIE_SAME_SITE=none` (automatically enforces `secure: true`). Note that browsers with strict third-party cookie blocking (e.g., Safari ITP, Chrome Incognito) may block cross-site cookies; prefer same-site custom domains whenever possible.
-- **CORS & CSRF**: `server/server.js` allows only the exact `CLIENT_URL` with `credentials: true` (never `*`).
+- **CORS & CSRF**: `backend/server.js` allows only the exact `CLIENT_URL` with `credentials: true` (never `*`).
 
 ---
 
 ## 4. Build, Start & Health Check
 
-- **Backend**: Root `server/`, Build `npm install`, Start `npm start`, Health check `GET /api/health` (expects HTTP `200` + `{ "status": "ok" }`).
-- **Frontend**: Root `client/`, Build `npm run build`, Output `dist/`.
-- **Production hardening included in `server/server.js`**:
+- **Backend**: Root `backend/`, Build `npm install`, Start `npm start`, Health check `GET /api/health` (expects HTTP `200` + `{ "status": "ok" }`).
+- **Frontend**: Root `frontend/`, Build `npm run build`, Output `dist/`.
+- **Production hardening included in `backend/server.js`**:
   - `app.set('trust proxy', 1)` when `NODE_ENV=production` (accurate client IPs for `express-rate-limit` & proxy HTTPS detection).
   - Startup `validateEnv()` exits early if `JWT_SECRET` (<32 chars), `MONGO_URI`, or `CLIENT_URL` is missing in production.
   - Graceful `SIGTERM` / `SIGINT` shutdown stops the alert scheduler, closes Socket.IO, closes HTTP server, and closes Mongoose (10s fallback timeout).

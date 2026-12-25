@@ -46,8 +46,8 @@ flowchart LR
 
 | Component | Path | Responsibility |
 | --- | --- | --- |
-| **React Frontend** | `client/` | Landing page, auth flows, protected monitoring dashboard, charts, lazy-loaded routes, and isolated `ShopAPI` Demo Mode. |
-| **Express Backend** | `server/` | User auth (JWT cookie), project/key CRUD, telemetry ingestion, MongoDB aggregations, Socket.IO streaming, alert scheduler, deployment comparison. |
+| **React Frontend** | `frontend/` | Landing page, auth flows, protected monitoring dashboard, charts, lazy-loaded routes, and isolated `ShopAPI` Demo Mode. |
+| **Express Backend** | `backend/` | User auth (JWT cookie), project/key CRUD, telemetry ingestion, MongoDB aggregations, Socket.IO streaming, alert scheduler, deployment comparison. |
 | **Monitoring SDK** | `sdk/` | Zero-dependency local Express middleware (`@tracepilot/express`) capturing latency, normalized routes, errors, process health, and Mongoose op metadata. |
 | **Example App** | `examples/shop-api/` | Standalone Express + Mongoose app using a separate database (`tracepilot_shop_example`), control panel, and bounded traffic generator. |
 

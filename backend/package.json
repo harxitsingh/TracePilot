@@ -1,5 +1,5 @@
 {
-  "name": "tracepilot-server",
+  "name": "tracepilot-backend",
   "version": "1.0.0",
   "description": "TracePilot Phase 2 backend — Express, MongoDB, Mongoose, and JWT authentication",
   "type": "module",

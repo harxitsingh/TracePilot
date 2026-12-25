@@ -20,12 +20,12 @@ Walk through: **Request enters ShopAPI → SDK `hrtime.bigint()` + `AsyncLocalSt
 ## 2. Real Engineering Highlights & Actual Bugs Fixed
 
 - **Mongoose plugin registration order**: In `examples/shop-api/server.js`, `monitor.monitorMongoose(mongoose)` initially ran *after* requiring `Product`, so DB ops weren't recorded. Fixed by registering the plugin **before** model compilation and documented this in `sdk/README.md`.
-- **Mongoose 9 async `pre('save')` hook**: Removed deprecated `next()` callback in `server/models/User.js` for Mongoose 9 compatibility.
-- **Regex secret redaction gap**: Strengthened `sanitizeText()` in both `sdk/index.js` and `server/controllers/ingestController.js` after tests revealed `token=secret_abc_999` wasn't redacted.
+- **Mongoose 9 async `pre('save')` hook**: Removed deprecated `next()` callback in `backend/models/User.js` for Mongoose 9 compatibility.
+- **Regex secret redaction gap**: Strengthened `sanitizeText()` in both `sdk/index.js` and `backend/controllers/ingestController.js` after tests revealed `token=secret_abc_999` wasn't redacted.
 - **Duplicate TTL index warning**: Removed redundant `index: true` on `ErrorLog.lastSeen` because the TTL index already indexes `lastSeen`.
 - **Request Details drawer stacking**: Sticky topbar overlapped the drawer; fixed using `createPortal(..., document.body)` at `z-[100]` with `Escape` key dismissal.
 - **Retention banner stale state**: Gated the 30-day notice on `data.exceedsRetention && timeRange === '30d'` using `data.range`.
-- **Bundle splitting (measured)**: Lazy-loaded dashboard/auth routes and split vendor chunks in `client/vite.config.js`, reducing the **main JavaScript chunk** from `981.01 kB` (`268.14 kB` gzip) to `188.87 kB` (`59.33 kB` gzip) — an **80.7%** reduction in the main chunk (not total application size or load time), with zero >500 kB Vite warnings.
+- **Bundle splitting (measured)**: Lazy-loaded dashboard/auth routes and split vendor chunks in `frontend/vite.config.js`, reducing the **main JavaScript chunk** from `981.01 kB` (`268.14 kB` gzip) to `188.87 kB` (`59.33 kB` gzip) — an **80.7%** reduction in the main chunk (not total application size or load time), with zero >500 kB Vite warnings.
 - **Bounded local SDK benchmark (measured on Node `v24.12.0`, 500 sequential localhost requests, stub collector — not a production-scale benchmark)**: Baseline `0.456ms` avg (`0.703ms` P95) vs. with SDK `0.822ms` avg (`1.164ms` P95) — `+0.366ms` avg overhead.
 
 ---
@@ -109,5 +109,5 @@ Walk through: **Request enters ShopAPI → SDK `hrtime.bigint()` + `AsyncLocalSt
 48. **Why say deployment comparisons show correlation, not causation?** Traffic mix, database load, or upstream outages can shift metrics at the same time as a deployment.
 49. **Why derive `projectId` strictly from the verified API key?** Prevents a compromised client from spoofing `req.body.projectId` to poison another user's dashboard.
 50. **What happens if the TracePilot backend goes offline?** The SDK times out via `AbortController`, retries up to `maxRetries`, invokes `onError`, drops excess events past `maxQueueSize`, and never crashes the host app.
-51. **Why test `server/` and `sdk/` with `node --test`?** Node.js includes a native test runner and `node:assert/strict` — zero extra test dependencies needed.
+51. **Why test `backend/` and `sdk/` with `node --test`?** Node.js includes a native test runner and `node:assert/strict` — zero extra test dependencies needed.
 52. **Why `SameSite=None` + `Secure` for cross-origin deployment?** Browsers refuse to send cookies across different domains (Vercel → Render) unless `SameSite=None` and HTTPS `Secure` are both set; same-site custom domains are better when available.

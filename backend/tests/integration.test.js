@@ -7,7 +7,7 @@
  * deployment comparisons, and Socket.IO authorization/revocation.
  *
  * Usage (requires running TracePilot server backed by MongoDB Atlas):
- *   Set-Location "d:\2026\TracePilot\server"
+ *   Set-Location "d:\2026\TracePilot\backend"
  *   npm run test:integration
  *
  * All temporary accounts, projects, API keys, and telemetry created by
@@ -40,7 +40,7 @@ import AlertHistory from '../models/AlertHistory.js';
 import Deployment from '../models/Deployment.js';
 import { evaluateSingleRule } from '../services/alertEvaluator.js';
 
-const { io: socketClient } = require('../../client/node_modules/socket.io-client');
+const { io: socketClient } = require('../../frontend/node_modules/socket.io-client');
 
 const BASE_URL = (process.env.TEST_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
 const SOCKET_URL = BASE_URL;

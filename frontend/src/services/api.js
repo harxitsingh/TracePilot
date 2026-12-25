@@ -3,7 +3,7 @@ import axios from 'axios';
 /**
  * Centralized Axios instance for TracePilot API requests.
  *
- * - Reads VITE_API_BASE_URL from client/.env (falls back to localhost:5000/api)
+ * - Reads VITE_API_BASE_URL from frontend/.env (falls back to localhost:5000/api)
  * - Enables withCredentials so the browser automatically sends/receives the
  *   HTTP-only JWT cookie set by the Express backend.
  * - JWT is NEVER stored in localStorage.

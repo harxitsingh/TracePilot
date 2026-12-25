@@ -20,11 +20,11 @@ jobs:
           node-version: 22
 
       - name: Install backend dependencies
-        working-directory: server
+        working-directory: backend
         run: npm ci
 
       - name: Run backend unit tests (no Atlas required)
-        working-directory: server
+        working-directory: backend
         run: npm test
 
       - name: Run SDK unit tests (zero dependencies)
@@ -32,11 +32,11 @@ jobs:
         run: npm test
 
       - name: Install frontend dependencies
-        working-directory: client
+        working-directory: frontend
         run: npm ci
 
       - name: Build frontend production bundle
-        working-directory: client
+        working-directory: frontend
         run: npm run build
 
       - name: Install ShopAPI dependencies and syntax-check JS files

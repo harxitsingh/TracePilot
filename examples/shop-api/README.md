@@ -33,13 +33,13 @@ Fill in:
 
 **Terminal 1 — TracePilot Backend (`http://localhost:5000`)**
 ```powershell
-cd d:\2026\TracePilot\server
+cd d:\2026\TracePilot\backend
 npm run dev
 ```
 
 **Terminal 2 — TracePilot Frontend (`http://localhost:5173`)**
 ```powershell
-cd d:\2026\TracePilot\client
+cd d:\2026\TracePilot\frontend
 npm run dev
 ```
 

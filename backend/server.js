@@ -16,7 +16,7 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { initSocketIO, getIO } from './services/socket.js';
 import { startAlertScheduler, stopAlertScheduler } from './services/alertEvaluator.js';
 
-// Always load server/.env relative to this file, regardless of working directory
+// Always load backend/.env relative to this file, regardless of working directory
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -88,7 +88,7 @@ app.use(errorHandler);
 function validateEnv() {
   if (!process.env.JWT_SECRET) {
     console.error(
-      'JWT_SECRET is missing. Copy server/.env.example to server/.env and set a strong random secret.'
+      'JWT_SECRET is missing. Copy backend/.env.example to backend/.env and set a strong random secret.'
     );
     process.exit(1);
   }

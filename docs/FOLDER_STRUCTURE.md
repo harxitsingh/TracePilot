@@ -17,7 +17,7 @@ TracePilot/
 ├── PROJECT_AUDIT_REPORT.md             # Independent audit & verification report
 ├── render.yaml                         # Render backend deployment blueprint
 │
-├── client/                             # React 18 + Vite + Tailwind + Recharts dashboard
+├── frontend/                             # React 18 + Vite + Tailwind + Recharts dashboard
 │   ├── .env.example
 │   ├── index.html
 │   ├── package.json
@@ -87,7 +87,7 @@ TracePilot/
 │       └── data/
 │           └── mockData.js             # ShopAPI sample data strictly for Demo Mode (/demo)
 │
-├── server/                             # Node.js + Express + Mongoose + Socket.IO backend (ESM)
+├── backend/                             # Node.js + Express + Mongoose + Socket.IO backend (ESM)
 │   ├── .env.example
 │   ├── .gitignore
 │   ├── package.json
@@ -178,28 +178,28 @@ TracePilot/
 
 | Folder | Why It Exists |
 | --- | --- |
-| `client/src/layouts/` | Holds `DashboardLayout.jsx` — the persistent sidebar and topbar rendered once around all `/dashboard/*` child pages via `<Outlet />`. |
-| `client/src/components/common/` | Reusable building blocks shared across multiple pages (`DataTable`, `Logo`, `EmptyWorkspace`, `ProtectedRoute`, `RetentionBanner`). |
-| `client/src/components/charts/` | Centralizes Recharts visualizations so colors, axes, and tooltips stay identical across the app. |
-| `client/src/components/dashboard/` | Dashboard-specific display widgets (`MetricCard`). |
-| `client/src/components/modals/` | Accessible portaled dialogs (`AccessibleModal` + `ConfirmModal`) with focus trapping, Escape dismissal, and focus restoration. |
-| `client/src/components/navigation/` | Public-site chrome (`Navbar` and `Footer`). |
-| `client/src/pages/public/` | Unauthenticated marketing and documentation pages (`Home`, `Documentation`). |
-| `client/src/pages/auth/` | Sign-in, registration, and password recovery notice pages. |
-| `client/src/pages/dashboard/` | All 12 authenticated monitoring & workspace views. |
-| `client/src/context/` | Holds `AuthContext` (session state, project switching, isolated Demo Mode). |
-| `client/src/hooks/` | Reusable React hooks (`useDebounce`). |
-| `client/src/services/` | Single place for all network clients (`api.js` for Axios, `socket.js` for Socket.IO). |
-| `client/src/utils/` | Pure JavaScript formatting helpers shared by pages (`formatters.js`). |
-| `client/src/data/` | Client-side mock data used **only** when the user enters Demo Mode (`/demo`). |
-| `server/config/` | Database connection setup (`db.js`). |
-| `server/models/` | All 11 Mongoose schemas, validation rules, indexes, and TTL policies. |
-| `server/controllers/` | Request handling, input validation, ownership checks, and MongoDB queries/aggregations. |
-| `server/routes/` | Express URL-to-controller mappings and route-level rate limiters. |
-| `server/middleware/` | Auth (`protect`), CSRF (`verifyOrigin`), and global error handling. |
-| `server/services/` | Long-running / stateful services (`socket.js`, `alertEvaluator.js`). |
-| `server/utils/` | Pure reusable backend helpers (`apiKey.js`, `analytics.js`). |
-| `server/tests/` | Separated offline unit tests (`analytics.test.js`) and live Atlas integration tests (`integration.test.js`). |
+| `frontend/src/layouts/` | Holds `DashboardLayout.jsx` — the persistent sidebar and topbar rendered once around all `/dashboard/*` child pages via `<Outlet />`. |
+| `frontend/src/components/common/` | Reusable building blocks shared across multiple pages (`DataTable`, `Logo`, `EmptyWorkspace`, `ProtectedRoute`, `RetentionBanner`). |
+| `frontend/src/components/charts/` | Centralizes Recharts visualizations so colors, axes, and tooltips stay identical across the app. |
+| `frontend/src/components/dashboard/` | Dashboard-specific display widgets (`MetricCard`). |
+| `frontend/src/components/modals/` | Accessible portaled dialogs (`AccessibleModal` + `ConfirmModal`) with focus trapping, Escape dismissal, and focus restoration. |
+| `frontend/src/components/navigation/` | Public-site chrome (`Navbar` and `Footer`). |
+| `frontend/src/pages/public/` | Unauthenticated marketing and documentation pages (`Home`, `Documentation`). |
+| `frontend/src/pages/auth/` | Sign-in, registration, and password recovery notice pages. |
+| `frontend/src/pages/dashboard/` | All 12 authenticated monitoring & workspace views. |
+| `frontend/src/context/` | Holds `AuthContext` (session state, project switching, isolated Demo Mode). |
+| `frontend/src/hooks/` | Reusable React hooks (`useDebounce`). |
+| `frontend/src/services/` | Single place for all network clients (`api.js` for Axios, `socket.js` for Socket.IO). |
+| `frontend/src/utils/` | Pure JavaScript formatting helpers shared by pages (`formatters.js`). |
+| `frontend/src/data/` | Client-side mock data used **only** when the user enters Demo Mode (`/demo`). |
+| `backend/config/` | Database connection setup (`db.js`). |
+| `backend/models/` | All 11 Mongoose schemas, validation rules, indexes, and TTL policies. |
+| `backend/controllers/` | Request handling, input validation, ownership checks, and MongoDB queries/aggregations. |
+| `backend/routes/` | Express URL-to-controller mappings and route-level rate limiters. |
+| `backend/middleware/` | Auth (`protect`), CSRF (`verifyOrigin`), and global error handling. |
+| `backend/services/` | Long-running / stateful services (`socket.js`, `alertEvaluator.js`). |
+| `backend/utils/` | Pure reusable backend helpers (`apiKey.js`, `analytics.js`). |
+| `backend/tests/` | Separated offline unit tests (`analytics.test.js`) and live Atlas integration tests (`integration.test.js`). |
 | `sdk/` | Standalone zero-dependency local Express SDK (`@tracepilot/express`). |
 | `examples/shop-api/` | Independent sample Express app proving TracePilot monitors external servers end-to-end. |
 | `docs/` | Detailed architecture, API, database, deployment, demo, and interview guides. |
@@ -230,8 +230,8 @@ TracePilot/
 ## 4. Communication & Data Flows
 
 ### Frontend ↔ Backend
-- **REST (Axios `client/src/services/api.js`):** Sends `withCredentials: true` so the browser attaches the HTTP-only `tracepilot_token` cookie automatically. Never stores JWTs in `localStorage`.
-- **Real-Time (Socket.IO `client/src/services/socket.js`):** Connects to the backend root origin with the same cookie. The server verifies JWT + `tokenVersion` + project ownership before joining `project:<id>`.
+- **REST (Axios `frontend/src/services/api.js`):** Sends `withCredentials: true` so the browser attaches the HTTP-only `tracepilot_token` cookie automatically. Never stores JWTs in `localStorage`.
+- **Real-Time (Socket.IO `frontend/src/services/socket.js`):** Connects to the backend root origin with the same cookie. The server verifies JWT + `tokenVersion` + project ownership before joining `project:<id>`.
 
 ### Telemetry Flow: ShopAPI → TracePilot Dashboard
 1. Client sends `GET http://localhost:5001/api/products` to **ShopAPI**.
@@ -239,7 +239,7 @@ TracePilot/
 3. `Product.find()` triggers `monitorMongoose` hooks, recording only `{ modelName, operation, durationMs, success, requestId }`.
 4. `res.on('finish')` normalizes the route and pushes the event into the SDK's bounded in-memory queue.
 5. Every `flushIntervalMs` (or when `batchSize` fills), the SDK POSTs `{ events }` to `http://localhost:5000/api/ingest/events` with header `x-tracepilot-key`.
-6. `server/controllers/ingestController.js` verifies the key's SHA-256 hash (`timingSafeEqual`), derives `projectId` strictly from MongoDB, deduplicates events (`eventId` / `IngestedErrorEvent`), saves telemetry to Atlas, and emits `request:new` / `error:new` / `health:update` to room `project:<id>`.
+6. `backend/controllers/ingestController.js` verifies the key's SHA-256 hash (`timingSafeEqual`), derives `projectId` strictly from MongoDB, deduplicates events (`eventId` / `IngestedErrorEvent`), saves telemetry to Atlas, and emits `request:new` / `error:new` / `health:update` to room `project:<id>`.
 7. `Overview.jsx`, `LiveRequests.jsx`, `Errors.jsx`, and `ServerHealth.jsx` update live via Socket.IO.
 
 ---
@@ -249,16 +249,16 @@ TracePilot/
 1. `README.md` — Big picture and how to run locally.
 2. `sdk/index.js` — How Express requests, errors, health, and Mongoose queries are captured.
 3. `examples/shop-api/server.js` — How a monitored app integrates the SDK.
-4. `server/server.js` & `server/config/db.js` — How the backend starts and secures traffic.
-5. `server/models/User.js`, `Project.js`, `ApiKey.js` — Core auth & ownership schemas.
-6. `server/middleware/authMiddleware.js` & `server/controllers/authController.js` — JWT cookies, `tokenVersion`, CSRF.
-7. `server/utils/apiKey.js` & `server/controllers/ingestController.js` — Secure ingestion & atomic error deduplication.
-8. `server/utils/analytics.js` & `server/controllers/monitoringController.js` — MongoDB aggregations & P95/P99 math.
-9. `server/services/socket.js` & `server/services/alertEvaluator.js` — Real-time rooms & scheduled alerts.
-10. `client/src/App.jsx` & `client/src/context/AuthContext.jsx` — Routing, code splitting & auth state.
-11. `client/src/services/api.js` & `client/src/services/socket.js` — Network layer.
-12. `client/src/layouts/DashboardLayout.jsx` — Shared dashboard shell.
-13. `client/src/pages/dashboard/LiveRequests.jsx` & `Overview.jsx` — Real-time UI + charts + drawer.
+4. `backend/server.js` & `backend/config/db.js` — How the backend starts and secures traffic.
+5. `backend/models/User.js`, `Project.js`, `ApiKey.js` — Core auth & ownership schemas.
+6. `backend/middleware/authMiddleware.js` & `backend/controllers/authController.js` — JWT cookies, `tokenVersion`, CSRF.
+7. `backend/utils/apiKey.js` & `backend/controllers/ingestController.js` — Secure ingestion & atomic error deduplication.
+8. `backend/utils/analytics.js` & `backend/controllers/monitoringController.js` — MongoDB aggregations & P95/P99 math.
+9. `backend/services/socket.js` & `backend/services/alertEvaluator.js` — Real-time rooms & scheduled alerts.
+10. `frontend/src/App.jsx` & `frontend/src/context/AuthContext.jsx` — Routing, code splitting & auth state.
+11. `frontend/src/services/api.js` & `frontend/src/services/socket.js` — Network layer.
+12. `frontend/src/layouts/DashboardLayout.jsx` — Shared dashboard shell.
+13. `frontend/src/pages/dashboard/LiveRequests.jsx` & `Overview.jsx` — Real-time UI + charts + drawer.
 
 ---
 
@@ -283,6 +283,6 @@ TracePilot/
 
 1. **Why group frontend pages into `public/`, `auth/`, and `dashboard/`?** It separates unauthenticated routes, login/signup flows, and protected app views so newcomers locate files in seconds without scanning 18 flat files.
 2. **Why move `Sidebar.jsx` to `layouts/DashboardLayout.jsx`?** In React Router, it renders `<Outlet />` as the persistent layout shell for every dashboard route — calling it a layout accurately reflects its role.
-3. **Why put `calculatePercentile` and `parseTimeRange` in `server/utils/analytics.js`?** Previously a service (`alertEvaluator.js`) and another controller (`deploymentController.js`) imported helpers from `monitoringController.js`. Extracting pure functions into `utils/` keeps dependencies pointing cleanly downward (`controllers/services → utils`).
+3. **Why put `calculatePercentile` and `parseTimeRange` in `backend/utils/analytics.js`?** Previously a service (`alertEvaluator.js`) and another controller (`deploymentController.js`) imported helpers from `monitoringController.js`. Extracting pure functions into `utils/` keeps dependencies pointing cleanly downward (`controllers/services → utils`).
 4. **Why keep `sdk/index.js` as a single file?** At ~390 lines with zero dependencies, keeping it in one readable CommonJS module makes it easy to audit, package (`5.5 kB` packed), and explain without jumping across micro-files.
-5. **Why separate `server/tests/analytics.test.js` and `server/tests/integration.test.js`?** Pure unit tests run offline in <1s inside GitHub Actions CI without credentials, while database integration tests explicitly verify live Atlas behavior when run locally.
+5. **Why separate `backend/tests/analytics.test.js` and `backend/tests/integration.test.js`?** Pure unit tests run offline in <1s inside GitHub Actions CI without credentials, while database integration tests explicitly verify live Atlas behavior when run locally.

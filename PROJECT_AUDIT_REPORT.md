@@ -23,7 +23,7 @@ Monitored Express App (examples/shop-api :5001)
   │     └── Bounded batch queue + AbortController timeout + retries + graceful shutdown
   └── Separate MongoDB database: tracepilot_shop_example
 
-TracePilot Backend (server/ :5000, ES Modules)
+TracePilot Backend (backend/ :5000, ES Modules)
   ├── Security headers + exact-origin CORS + verifyOrigin CSRF guard
   ├── /api/health (public)
   ├── /api/auth/* (rate-limited register/login, HTTP-only JWT cookie, tokenVersion + passwordChangedAt)
@@ -46,9 +46,9 @@ MongoDB Atlas (db: tracepilot, TLSv1.3 authorized=true)
   ├── alerthistories (projectId, ruleId, 30d TTL)
   └── deployments (projectId, deployedAt)
 
-- **Post-Reorganization Note:** After the final audit round, `client/src/` was organized into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, and `utils/formatters.js`, while `parseTimeRange` and `calculatePercentile` moved to `server/utils/analytics.js`. See [`docs/FOLDER_STRUCTURE.md`](./docs/FOLDER_STRUCTURE.md) for the full map. Post-reorganization checks passed (`vite build`: `190.70 kB` main chunk / `58.90 kB` gzip; `server` unit `10/10`; `sdk` unit `9/9`; live Atlas integration `7/7` in `11.65s`; ShopAPI smoke `PASS`; `17/17` browser routes `PASS` with `focusKept: true`).
+- **Post-Reorganization Note:** After the final audit round, `frontend/src/` was organized into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, and `utils/formatters.js`, while `parseTimeRange` and `calculatePercentile` moved to `backend/utils/analytics.js`. See [`docs/FOLDER_STRUCTURE.md`](./docs/FOLDER_STRUCTURE.md) for the full map. Post-reorganization checks passed (`vite build`: `190.70 kB` main chunk / `58.90 kB` gzip; `backend` unit `10/10`; `sdk` unit `9/9`; live Atlas integration `7/7` in `11.65s`; ShopAPI smoke `PASS`; `17/17` browser routes `PASS` with `focusKept: true`).
 
-TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
+TracePilot Frontend (frontend/ :5173, React 18 + Vite + Tailwind + Recharts)
   ├── Eager landing page (/) + lazy-loaded auth & 13 dashboard routes
   ├── Isolated ShopAPI Demo Mode (/demo via sessionStorage, mockData.js)
   └── Shared UI utilities: useDebounce, RetentionBanner, AccessibleModal, ConfirmModal, formatters.js
@@ -78,7 +78,7 @@ TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
 | `ShopAPI` Example App (`examples/shop-api/`) | **Verified (Live Atlas)** | Separate DB `tracepilot_shop_example`, zero secret exposure, `NODE_ENV=production` returns `403` on `/api/demo/error`. |
 | `@tracepilot/express` SDK (`sdk/`) | **Verified (`9/9` + Pack)** | All 9 `node --test` tests pass; `npm pack --dry-run` contains only 3 files (`5.3 kB`). |
 | `Settings` Email/Slack Notification Toggles | **UI Preview Only** | Clearly labeled as local UI preview (no email/Slack transport). |
-| GitHub Actions CI (`.github/workflows/ci.yml`) | **Created Locally (Not Run Remotely)** | Valid YAML, Node `22`, `npm ci` lockfiles verified for `server`, `client`, `examples/shop-api`. |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | **Created Locally (Not Run Remotely)** | Valid YAML, Node `22`, `npm ci` lockfiles verified for `backend`, `frontend`, `examples/shop-api`. |
 | Hosted Deployment (Vercel + Render) | **Not Deployed / Not Tested** | Configs (`vercel.json`, `render.yaml`) prepared; no live deploy performed. |
 
 ---
@@ -107,7 +107,7 @@ TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
 19. **P2** `Sidebar.jsx`, `index.css`: Added `z-50`, mobile width caps, `aria-expanded`, fixed 360px `"ShopAPI"` truncation, added mobile Time Range picker in sidebar drawer, `LIVE` badge for all users, faster 140ms fade-in.
 20. **P2** `ApiKeys.jsx`: Portaled all 4 modals (`create`, `secret`, `revoke`, `regen`) to `document.body` at `z-[100]`.
 21. **P2** `Charts.jsx`, `Errors.jsx`, `Projects.jsx`, `Home.jsx`, `Alerts.jsx`, `Deployments.jsx`: Fixed deployment chart X-axis overlap, single-line `Mark Resolved`, hardcoded `(ShopAPI)` subtitle, FAQ `aria-expanded`, and stale state on project switch.
-22. **P2/P3** Docs & copy alignment (`mockData.js`, `Documentation.jsx`, `ApiKeys.jsx`, `Home.jsx`, `Footer.jsx`, `Settings.jsx`, `README.md`, `docs/API.md`, `docs/DATABASE.md`, `server/utils/apiKey.js`).
+22. **P2/P3** Docs & copy alignment (`mockData.js`, `Documentation.jsx`, `ApiKeys.jsx`, `Home.jsx`, `Footer.jsx`, `Settings.jsx`, `README.md`, `docs/API.md`, `docs/DATABASE.md`, `backend/utils/apiKey.js`).
 
 - **Post-reorganization file path note:** In the bug table above, original paths (`Sidebar.jsx`, `Charts.jsx`, `AccessibleModal.jsx`, `pages/*.jsx`) reflect locations at the time each fix was applied; current paths are documented in [`docs/FOLDER_STRUCTURE.md`](./docs/FOLDER_STRUCTURE.md).
 
@@ -117,7 +117,7 @@ TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
 - **Architectural Hardening Completed:**
   - Replaced `lastRequestId` check with atomic persistent `IngestedErrorEvent` receipt collection (`{ projectId, dedupKey }` unique index + 7-day TTL + project-delete cascade).
   - Added Socket.IO `user:<id>` room, `tokenExp` expiry timer, and `disconnectUserSockets()` called on password change.
-  - Added `server/tests/integration.test.js` (`7/7` live Atlas tests) and `.github/workflows/ci.yml`.
+  - Added `backend/tests/integration.test.js` (`7/7` live Atlas tests) and `.github/workflows/ci.yml`.
   - Added `useDebounce` (+ stale-response sequence guard), `RetentionBanner` across all 6 monitoring views, `AccessibleModal` (focus trap, Escape, focus restoration, ARIA), and `ConfirmModal` across Alerts, Deployments, Projects, and API Keys.
 
 ---
@@ -127,15 +127,15 @@ TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
 | Check | Result | Actual Evidence |
 | --- | --- | --- |
 | MongoDB Atlas TLS Connectivity | **PASS** | `TLS OK: authorized=true proto=TLSv1.3` (`cluster0.3del61a.mongodb.net`). *(Earlier SSL alert 80 resolved on retry without modifying credentials or TLS.)* |
-| Backend unit tests (`server/ npm test`) | **PASS (`10/10`)** | `562.6ms` — percentiles, `parseTimeRange`, API key crypto/SHA-256, strict 24-hex `isValidObjectId`. |
+| Backend unit tests (`backend/ npm test`) | **PASS (`10/10`)** | `562.6ms` — percentiles, `parseTimeRange`, API key crypto/SHA-256, strict 24-hex `isValidObjectId`. |
 | SDK unit tests (`sdk/ npm test`) | **PASS (`9/9`)** | `340.6ms` — normalization, router-prefix preservation, redaction, unreachable collector, `maxRetries: 0`, `errorCaptured: true`, `401` no-retry, `WeakSet` guard, bounded queue. |
-| Live Atlas integration tests (`server/ npm run test:integration`) | **PASS (`7/7`)** | `13.11s` — auth + headers + CSRF, 2-account `403` isolation, spoofing & atomic concurrent/non-consecutive error dedup (`occurrences: 2`), newest-120 health (`online`), alert cooldown, Socket.IO auth + password-change disconnect + revoke `401`, deployment equal-window compare/delete. |
+| Live Atlas integration tests (`backend/ npm run test:integration`) | **PASS (`7/7`)** | `13.11s` — auth + headers + CSRF, 2-account `403` isolation, spoofing & atomic concurrent/non-consecutive error dedup (`occurrences: 2`), newest-120 health (`online`), alert cooldown, Socket.IO auth + password-change disconnect + revoke `401`, deployment equal-window compare/delete. |
 | Live `ShopAPI` E2E integration | **PASS** | Isolated DB `tracepilot_shop_example`, zero secret exposure, `8` reqs (`avg=117.1ms`, `p95=465.45ms`, `errRate=25%`), slow req `465.45ms`, `/api/demo/error` `occurrences: 1` + `token=[REDACTED]`, `6` Mongoose ops (`16.67%` failure rate), `8` live Socket.IO events, prod mode `403`. |
 | Authenticated browser regression (`:5173` + `:5000`) | **PASS (`9/9`)** | Register -> EmptyWorkspace -> `AccessibleModal` Escape -> Project/Alert/Deployment CRUD + `ConfirmModal` -> API key one-time modal (`Escape` disabled) + revoke -> `30d` `RetentionBanner` show/clear -> debounced search (`200 OK`) -> Logout + redirect guard; `0` console errors, `0` unexpected failed requests. |
 | `IngestedErrorEvent` Atlas index check | **PASS** | Collection exists, `count: 0`, unique index `projectId_1_dedupKey_1`, TTL index `createdAt_1` (`expireAfterSeconds: 604800`). |
 | Temporary test data cleanup | **PASS** | `Leftover temp users: 0`, `Leftover temp projects: 0`, disposable scratch scripts deleted. |
-| Frontend production build (`client/ npm run build`) | **PASS** | `5.05s` — main chunk `190.65 kB` (`58.88 kB` gzip), `charts` `446.12 kB` (`118.28 kB` gzip), `react-vendor` `181.83 kB`, `0` >500 kB warnings. |
-| `npm audit --audit-level=low` | **PASS** | `0` vulnerabilities across `server/`, `client/`, and `examples/shop-api/`; `0` deps in `sdk/`. |
+| Frontend production build (`frontend/ npm run build`) | **PASS** | `5.05s` — main chunk `190.65 kB` (`58.88 kB` gzip), `charts` `446.12 kB` (`118.28 kB` gzip), `react-vendor` `181.83 kB`, `0` >500 kB warnings. |
+| `npm audit --audit-level=low` | **PASS** | `0` vulnerabilities across `backend/`, `frontend/`, and `examples/shop-api/`; `0` deps in `sdk/`. |
 | SDK package inspection (`npm pack --dry-run`) | **PASS** | `3` files only (`README.md`, `index.js`, `package.json`), `5.3 kB` packed / `15.6 kB` unpacked. |
 | ShopAPI JS syntax check | **PASS** | `6/6` JS files passed `node --check`. |
 | Tracked & untracked secret scan | **PASS** | `0` tracked `.env` files, `0` hits across tracked files, `0` hits across all `8` untracked files. |
@@ -202,10 +202,10 @@ TracePilot Frontend (client/ :5173, React 18 + Vite + Tailwind + Recharts)
 ### Exact Local Startup Commands (Windows PowerShell)
 ```powershell
 # Terminal 1 — Backend (http://localhost:5000)
-Set-Location "d:\2026\TracePilot\server"; npm run dev
+Set-Location "d:\2026\TracePilot\backend"; npm run dev
 
 # Terminal 2 — Frontend (http://localhost:5173, or /demo for offline Demo Mode)
-Set-Location "d:\2026\TracePilot\client"; npm run dev
+Set-Location "d:\2026\TracePilot\frontend"; npm run dev
 
 # Terminal 3 — Optional ShopAPI Example (http://localhost:5001)
 Set-Location "d:\2026\TracePilot\examples\shop-api"; npm start
@@ -213,10 +213,10 @@ Set-Location "d:\2026\TracePilot\examples\shop-api"; npm start
 
 ### Automated Test Commands
 ```powershell
-Set-Location "d:\2026\TracePilot\server"; npm test
-Set-Location "d:\2026\TracePilot\server"; npm run test:integration   # Requires running server + Atlas
+Set-Location "d:\2026\TracePilot\backend"; npm test
+Set-Location "d:\2026\TracePilot\backend"; npm run test:integration   # Requires running server + Atlas
 Set-Location "d:\2026\TracePilot\sdk"; npm test
-Set-Location "d:\2026\TracePilot\client"; npm run build
+Set-Location "d:\2026\TracePilot\frontend"; npm run build
 ```
 
 ### Suggested Final Git Commit Message

@@ -139,7 +139,7 @@ And the future `@tracepilot/express` middleware will hook into `res.on('finish',
 
 # Phase 2: Backend, MongoDB & Real User Authentication
 
-Phase 2 adds a real **Node.js + Express.js + MongoDB** backend inside `TracePilot/server/` and replaces mock login/register with real **HTTP-only JWT cookie authentication**.
+Phase 2 adds a real **Node.js + Express.js + MongoDB** backend inside `TracePilot/backend/` and replaces mock login/register with real **HTTP-only JWT cookie authentication**.
 
 ---
 
@@ -151,7 +151,7 @@ Phase 2 adds a real **Node.js + Express.js + MongoDB** backend inside `TracePilo
 - **Mongoose**: An ODM (Object Data Modeling) library for MongoDB. It lets us define schemas (rules like `required`, `unique`, `minlength`), run hooks (`pre('save')`), and query MongoDB cleanly in JavaScript.
 - **MVC Architecture**: Stands for **Model – View – Controller**.
   - **Model (`models/User.js`)**: Defines data structure, validation, password hashing, and database rules.
-  - **View (React `client/`)**: Displays the UI to the user.
+  - **View (React `frontend/`)**: Displays the UI to the user.
   - **Controller (`controllers/authController.js`)**: Contains the business logic for each route (validate input, check password, issue cookie, return response).
   - **Routes (`routes/authRoutes.js`)**: Maps URLs + HTTP methods to controller functions.
 - **Middleware**: A function with `(req, res, next)` that runs *between* receiving a request and sending a response. TracePilot uses middleware for JSON parsing, cookies, CORS, CSRF origin checking, rate limiting, JWT authentication (`protect`), and centralized error handling.
@@ -201,11 +201,11 @@ Phase 2 adds a real **Node.js + Express.js + MongoDB** backend inside `TracePilo
 
 ```text
 React Form (Login.jsx)
-  -> Axios (client/src/services/api.js, withCredentials: true)
-  -> Express (server/server.js: express.json -> cookieParser -> cors -> verifyOrigin)
-  -> Rate Limiter (server/routes/authRoutes.js)
-  -> Controller (server/controllers/authController.js)
-  -> Mongoose Model (server/models/User.js -> MongoDB)
+  -> Axios (frontend/src/services/api.js, withCredentials: true)
+  -> Express (backend/server.js: express.json -> cookieParser -> cors -> verifyOrigin)
+  -> Rate Limiter (backend/routes/authRoutes.js)
+  -> Controller (backend/controllers/authController.js)
+  -> Mongoose Model (backend/models/User.js -> MongoDB)
   -> HTTP-Only Cookie Set-Cookie: tracepilot_token=<jwt>; HttpOnly; SameSite=Lax
   -> React AuthContext updates `user` state -> redirects to /dashboard
 ```
@@ -226,14 +226,14 @@ React Form (Login.jsx)
 
 | File | Purpose |
 | --- | --- |
-| `server/server.js` | Entry point: loads `.env`, sets up Express middleware, CORS, `/api/health`, routes, error handlers, and connects MongoDB before listening. |
-| `server/config/db.js` | Reusable Mongoose connection helper (`connectDB`) that never logs credentials. |
-| `server/models/User.js` | User schema (`name`, `email`, `password`, `passwordChangedAt`, timestamps), bcrypt `pre('save')` hook, `comparePassword`, and `toSafeObject`. |
-| `server/controllers/authController.js` | Handlers for `register`, `login`, `logout`, `getCurrentUser`, `updateProfile`, and `changePassword`. |
-| `server/middleware/authMiddleware.js` | `protect` (verifies JWT cookie & password change timestamp) and `verifyOrigin` (CSRF origin guard). |
-| `server/middleware/errorMiddleware.js` | `notFound` (404) and centralized `errorHandler` converting Mongoose/JWT errors into clean JSON. |
-| `server/routes/authRoutes.js` | Defines `/api/auth/*` routes and applies `express-rate-limit` to `/register` and `/login`. |
-| `server/.env.example` | Template listing required environment variables without secrets. |
+| `backend/server.js` | Entry point: loads `.env`, sets up Express middleware, CORS, `/api/health`, routes, error handlers, and connects MongoDB before listening. |
+| `backend/config/db.js` | Reusable Mongoose connection helper (`connectDB`) that never logs credentials. |
+| `backend/models/User.js` | User schema (`name`, `email`, `password`, `passwordChangedAt`, timestamps), bcrypt `pre('save')` hook, `comparePassword`, and `toSafeObject`. |
+| `backend/controllers/authController.js` | Handlers for `register`, `login`, `logout`, `getCurrentUser`, `updateProfile`, and `changePassword`. |
+| `backend/middleware/authMiddleware.js` | `protect` (verifies JWT cookie & password change timestamp) and `verifyOrigin` (CSRF origin guard). |
+| `backend/middleware/errorMiddleware.js` | `notFound` (404) and centralized `errorHandler` converting Mongoose/JWT errors into clean JSON. |
+| `backend/routes/authRoutes.js` | Defines `/api/auth/*` routes and applies `express-rate-limit` to `/register` and `/login`. |
+| `backend/.env.example` | Template listing required environment variables without secrets. |
 
 ---
 
@@ -265,7 +265,7 @@ React Form (Login.jsx)
 
 ## 14. Axios, CORS & Frontend-to-Backend Communication
 
-- **Axios (`client/src/services/api.js`)**: A Promise-based HTTP client configured with:
+- **Axios (`frontend/src/services/api.js`)**: A Promise-based HTTP client configured with:
   - `baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'`
   - `withCredentials: true` (required so the browser attaches/accepts HTTP-only cookies across ports)
 - **CORS (Cross-Origin Resource Sharing)**:
@@ -277,7 +277,7 @@ React Form (Login.jsx)
 - **How Frontend & Backend Stay Connected**:
   1. User submits a form (e.g., Login or Settings) in React.
   2. Component calls a helper in `AuthContext.jsx`.
-  3. `AuthContext` calls a function in `client/src/services/api.js` using Axios.
+  3. `AuthContext` calls a function in `frontend/src/services/api.js` using Axios.
   4. Express parses JSON/cookies, checks CORS & `Origin`, runs rate limiter & JWT `protect` middleware, talks to MongoDB via Mongoose, and sends JSON + `Set-Cookie` back.
   5. React updates state and displays loading indicators, validation errors, or the updated dashboard.
 - **Important Interview Tip — Refreshing the Page**:
@@ -290,7 +290,7 @@ React Form (Login.jsx)
 
 Phase 2 is **complete and verified** against live **MongoDB Atlas** (`db: tracepilot`):
 
-- **Database & Runtime**: Connected to MongoDB Atlas using `mongoose@9.13.6` with `{ dbName: 'tracepilot' }` enforced in `server/config/db.js`.
+- **Database & Runtime**: Connected to MongoDB Atlas using `mongoose@9.13.6` with `{ dbName: 'tracepilot' }` enforced in `backend/config/db.js`.
 - **Health Check**: `GET /api/health` returns `HTTP 200` with `status: "ok"`.
 - **Authentication Verified (18/18 checks passed)**:
   - Registration normalizes email, enforces 8+ character password, hashes password with `bcryptjs` via Mongoose 9 async `pre('save')` hook, and sets an `HttpOnly; SameSite=Lax` cookie (`tracepilot_token`).
@@ -299,7 +299,7 @@ Phase 2 is **complete and verified** against live **MongoDB Atlas** (`db: tracep
   - Password changes re-hash the password, clear the cookie, and invalidate previous JWT tokens via `passwordChangedAt`.
   - Temporary test accounts were deleted after verification.
 - **Demo Isolation**: Demo Mode uses **ShopAPI** mock data and stays strictly separated from real MongoDB user accounts.
-- **Security Audit**: Resolved all 4 backend advisories cleanly without `npm audit fix --force` (`mongoose` upgraded to `^9.13.6` and `minimatch` overridden to `^11.0.21`). Both `server/` and `client/` report **`0 vulnerabilities`**.
+- **Security Audit**: Resolved all 4 backend advisories cleanly without `npm audit fix --force` (`mongoose` upgraded to `^9.13.6` and `minimatch` overridden to `^11.0.21`). Both `backend/` and `frontend/` report **`0 vulnerabilities`**.
 - **Next Phases (3–8)**: See Sections 16–27 below for the completed Project Management, API Keys, SDK, Real-Time Analytics, Error Tracking, Health/DB Monitoring, Alerts, and Deployment Tracking implementations.
 
 
@@ -313,11 +313,11 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 
 ## 16. Project Schema, API Key Schema & MongoDB Relationships
 
-- **`Project` (`server/models/Project.js`)**:
+- **`Project` (`backend/models/Project.js`)**:
   - `ownerId` (`ObjectId`, `ref: 'User'`, indexed) → links every project to one owning user (**One-to-Many**: one User owns many Projects).
   - `name` (required, 2–80 chars), `description` (optional, max 300 chars), `environment` (`development` | `staging` | `production`), `timestamps: true`.
   - Compound index `{ ownerId: 1, createdAt: -1 }` makes listing a user's projects fast.
-- **`ApiKey` (`server/models/ApiKey.js`)**:
+- **`ApiKey` (`backend/models/ApiKey.js`)**:
   - `projectId` (`ObjectId`, `ref: 'Project'`, indexed) → links every key to one project (**One-to-Many**: one Project has many API keys).
   - `name`, `keyHash` (`unique`, `select: false` — never returned by normal queries), `keyPrefix` (safe masked prefix like `tp_live_a1b2c3d4`), `status` (`active` | `revoked`), `revokedAt`, `createdAt`.
   - Compound index `{ projectId: 1, createdAt: -1 }` speeds up listing keys inside a project.
@@ -348,7 +348,7 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 - **Why SHA-256 instead of bcrypt for API keys?**
   - Passwords chosen by humans are short/weak, so they need a *slow* salted hash (`bcryptjs`).
   - API keys generated with `crypto.randomBytes(32)` already have **256 bits of random entropy** (impossible to brute-force), and we need fast deterministic lookup by hash on every future telemetry request.
-- **Key Generation & Verification (`server/utils/apiKey.js`)**:
+- **Key Generation & Verification (`backend/utils/apiKey.js`)**:
   - `generateRawApiKey()` → `tp_live_` + 64 random hex characters.
   - `hashApiKey(rawKey)` → SHA-256 hex digest saved in `ApiKey.keyHash`.
   - Raw key is returned **once** inside the `POST` response and never stored in MongoDB, `localStorage`, or logs.
@@ -417,7 +417,7 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
   - Pick index `ceil((p / 100) * n) - 1`.
   - P95 exposes the slowest 5% of requests that averages easily hide.
 - **30-Day Retention Notice**: When a user selects `30d`, the API sets `exceedsRetention: true` and the dashboard honestly warns that stored telemetry is retained for 7 days.
-- **Authenticated Socket.IO (`server/services/socket.js`)**:
+- **Authenticated Socket.IO (`backend/services/socket.js`)**:
   - Authenticates every handshake using the exact same HTTP-only JWT cookie (`tracepilot_token`).
   - Verifies project ownership before allowing `socket.join('project:<id>')`.
   - Leaves previous project rooms when switching projects so real-time events never leak across accounts or projects.
@@ -441,7 +441,7 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 
 ## 26. Alert Evaluation & Deployment Comparison
 
-- **Scheduled Alerts (`server/services/alertEvaluator.js`)**: Runs every 60 seconds using `.unref()`'d `setInterval`. Evaluates `error_rate`, `avg_latency`, `p95_latency`, `memory_mb`, and `missing_heartbeat` rules while respecting:
+- **Scheduled Alerts (`backend/services/alertEvaluator.js`)**: Runs every 60 seconds using `.unref()`'d `setInterval`. Evaluates `error_rate`, `avg_latency`, `p95_latency`, `memory_mb`, and `missing_heartbeat` rules while respecting:
   - `windowMinutes` (evaluation window)
   - `minSamples` (avoids false alarms on tiny traffic)
   - `cooldownMinutes` (prevents duplicate alert spam)
@@ -480,16 +480,16 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 - Registers `monitor.monitorMongoose(mongoose)` **before** requiring models because `mongoose.plugin()` only applies to schemas compiled *after* registration.
 - Includes a vanilla HTML/CSS/JS control panel, bounded traffic generator (`generateTraffic.js`), and disables `/api/demo/*` simulation routes with HTTP `403` when `NODE_ENV=production`.
 
-## 30. Route-Level Code Splitting (`client/src/App.jsx` & `vite.config.js`)
+## 30. Route-Level Code Splitting (`frontend/src/App.jsx` & `vite.config.js`)
 - `React.lazy()` + `<Suspense>` load dashboard/auth pages only when visited, keeping the initial landing page fast.
 - `manualChunks` in `vite.config.js` separates `react-vendor`, `charts` (Recharts), and `icons` (Lucide), shrinking the **main JavaScript chunk** from `981.01 kB` to `188.87 kB` (an 80.7% reduction in that main chunk — not total application size or loading time) with zero >500 kB Vite warnings.
 
 ## 31. Automated Testing with `node --test`
 - Zero extra test libraries needed — Node.js ships with `node:test` and `node:assert/strict`.
-- `server/tests/analytics.test.js` (8 tests): verifies exact nearest-rank percentile math, `parseTimeRange` retention flags, and API key generation/SHA-256 hashing/malformed rejection.
+- `backend/tests/analytics.test.js` (8 tests): verifies exact nearest-rank percentile math, `parseTimeRange` retention flags, and API key generation/SHA-256 hashing/malformed rejection.
 - `sdk/tests/sdk.test.js` (4 tests): verifies normalized paths & header omission, `captureError` secret redaction & default no-stack, unreachable collector resilience, and `maxQueueSize` bounded queue drop under backpressure.
 
-## 32. Production Deployment Preparation (`server/server.js`, `client/vercel.json`, `render.yaml`)
+## 32. Production Deployment Preparation (`backend/server.js`, `frontend/vercel.json`, `render.yaml`)
 - `app.set('trust proxy', 1)` in production ensures `express-rate-limit` and HTTPS cookies behave properly behind Render/Railway reverse proxies.
 - `validateEnv()` fails fast if `JWT_SECRET` (<32 chars), `MONGO_URI`, or `CLIENT_URL` is missing when `NODE_ENV=production`.
 - Graceful `SIGTERM`/`SIGINT` shutdown stops the alert scheduler, closes Socket.IO, drains HTTP connections, and closes Mongoose cleanly.
@@ -502,7 +502,7 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 
 ## 33. Atomic Concurrent Error Deduplication (`IngestedErrorEvent`)
 - Previously, checking `ErrorLog.lastRequestId` before incrementing `occurrences` had two subtle bugs: **non-consecutive retries** (R1 → R2 → delayed retry of R1) and **concurrent race conditions** (two simultaneous requests carrying R1 both reading before either writes).
-- Fixed using a dedicated receipt collection (`server/models/IngestedErrorEvent.js`) with:
+- Fixed using a dedicated receipt collection (`backend/models/IngestedErrorEvent.js`) with:
   - A **unique compound index** `{ projectId: 1, dedupKey: 1 }` so MongoDB enforces atomicity (duplicate inserts throw `11000` and are skipped).
   - A **7-day TTL index** (`expireAfterSeconds: 604800`) aligned with `RequestEvent` so deduplication receipts never grow unboundedly.
   - Cascade deletion inside `deleteProject()`.
@@ -517,16 +517,16 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 - Fixed in `sdk/index.js` (`normalizePath`) by reconstructing the mount prefix from `originalUrl` segment count while keeping parameterized templates like `/api/products/:id` intact.
 
 ## 36. Frontend Reliability & Accessibility Improvements
-- **`useDebounce` (`client/src/hooks/useDebounce.js`)**: 280ms debounce + `requestSeqRef` stale-response cancellation on `LiveRequests` and `Errors`.
-- **`RetentionBanner` (`client/src/components/common/RetentionBanner.jsx`)**: Consistent `7-day` TTL notice across `Overview`, `LiveRequests`, `Endpoints`, `Performance`, `Database`, and `ServerHealth` when `30d` is selected; clears immediately on range change.
-- **`AccessibleModal` & `ConfirmModal` (`client/src/components/modals/`)**: Portaled `role="dialog"` modals with `aria-modal`, `aria-labelledby`, initial focus, Tab/Shift+Tab focus trapping, `Escape` dismissal, focus restoration, loading states, and inline error display. Stores `onClose`/`closeOnEscape` in refs so inline parent callbacks never steal focus while typing.
+- **`useDebounce` (`frontend/src/hooks/useDebounce.js`)**: 280ms debounce + `requestSeqRef` stale-response cancellation on `LiveRequests` and `Errors`.
+- **`RetentionBanner` (`frontend/src/components/common/RetentionBanner.jsx`)**: Consistent `7-day` TTL notice across `Overview`, `LiveRequests`, `Endpoints`, `Performance`, `Database`, and `ServerHealth` when `30d` is selected; clears immediately on range change.
+- **`AccessibleModal` & `ConfirmModal` (`frontend/src/components/modals/`)**: Portaled `role="dialog"` modals with `aria-modal`, `aria-labelledby`, initial focus, Tab/Shift+Tab focus trapping, `Escape` dismissal, focus restoration, loading states, and inline error display. Stores `onClose`/`closeOnEscape` in refs so inline parent callbacks never steal focus while typing.
 
 ## 37. Separated Tests & GitHub Actions CI
-- **`server/tests/analytics.test.js` (`npm test`, 10 tests)** and **`sdk/tests/sdk.test.js` (`npm test`, 9 tests)** run offline with zero Atlas dependency.
-- **`server/tests/integration.test.js` (`npm run test:integration`, 7 tests)** tests live MongoDB Atlas, cross-account isolation, API keys, concurrent error dedup, health latest-120 ordering, alert cooldown, Socket.IO auth/disconnect, and deployments.
+- **`backend/tests/analytics.test.js` (`npm test`, 10 tests)** and **`sdk/tests/sdk.test.js` (`npm test`, 9 tests)** run offline with zero Atlas dependency.
+- **`backend/tests/integration.test.js` (`npm run test:integration`, 7 tests)** tests live MongoDB Atlas, cross-account isolation, API keys, concurrent error dedup, health latest-120 ordering, alert cooldown, Socket.IO auth/disconnect, and deployments.
 - **`.github/workflows/ci.yml`** runs `npm ci`, backend unit tests, SDK unit tests, frontend build, and ShopAPI syntax checks on Node `22`.
 
 ## 38. Modular Folder Organization (`docs/FOLDER_STRUCTURE.md`)
-- Organized `client/src/` into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, `hooks/`, `context/`, `services/`, `utils/formatters.js`, and `data/`.
-- Extracted `parseTimeRange` and `calculatePercentile` into `server/utils/analytics.js` so services (`alertEvaluator.js`) and controllers (`deploymentController.js`, `monitoringController.js`) import from pure `utils/` instead of another controller.
+- Organized `frontend/src/` into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, `hooks/`, `context/`, `services/`, `utils/formatters.js`, and `data/`.
+- Extracted `parseTimeRange` and `calculatePercentile` into `backend/utils/analytics.js` so services (`alertEvaluator.js`) and controllers (`deploymentController.js`, `monitoringController.js`) import from pure `utils/` instead of another controller.
 - See [docs/FOLDER_STRUCTURE.md](./docs/FOLDER_STRUCTURE.md) for the complete map and beginner reading order.

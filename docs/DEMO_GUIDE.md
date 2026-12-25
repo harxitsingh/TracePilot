@@ -2,13 +2,13 @@
 
 Follow this sequence to demonstrate TracePilot smoothly during a placement or software engineering interview.
 
-> **Demo Mode vs. Real Monitoring**: TracePilot has an isolated **ShopAPI Demo Mode** (`/demo`, powered by `client/src/data/mockData.js`) that never touches MongoDB or protected backend APIs. For real telemetry, log into a registered account and connect `examples/shop-api/`.
+> **Demo Mode vs. Real Monitoring**: TracePilot has an isolated **ShopAPI Demo Mode** (`/demo`, powered by `frontend/src/data/mockData.js`) that never touches MongoDB or protected backend APIs. For real telemetry, log into a registered account and connect `examples/shop-api/`.
 
 ---
 
 ## Pre-Demo Setup (3 Terminals in PowerShell)
-1. **Terminal 1 (TracePilot API `:5000`)**: `cd d:\2026\TracePilot\server; npm run dev`
-2. **Terminal 2 (TracePilot UI `:5173`)**: `cd d:\2026\TracePilot\client; npm run dev`
+1. **Terminal 1 (TracePilot API `:5000`)**: `cd d:\2026\TracePilot\backend; npm run dev`
+2. **Terminal 2 (TracePilot UI `:5173`)**: `cd d:\2026\TracePilot\frontend; npm run dev`
 3. **Terminal 3 (ShopAPI `:5001`)**: Configure `examples/shop-api/.env` with a TracePilot API key and Atlas URI (`tracepilot_shop_example`), then `cd d:\2026\TracePilot\examples\shop-api; npm start`
 
 ---
@@ -32,7 +32,7 @@ Follow this sequence to demonstrate TracePilot smoothly during a placement or so
 
 1. Navigate directly to `http://localhost:5173/demo` (**Live Demo / ShopAPI Demo Mode**).
 2. Explain honestly: *"Because Atlas isn't reachable right now, I'm showing the isolated client-side Demo Mode powered by `mockData.js`. It demonstrates the exact dashboard UI without making backend requests or mixing with real user data."*
-3. Open `sdk/index.js`, `server/controllers/ingestController.js`, and `docs/ARCHITECTURE.md` to walk through the real implementation, security decisions, and Mermaid diagrams.
+3. Open `sdk/index.js`, `backend/controllers/ingestController.js`, and `docs/ARCHITECTURE.md` to walk through the real implementation, security decisions, and Mermaid diagrams.
 4. Optionally run local offline automated tests:
-   - `cd d:\2026\TracePilot\server; npm test` (8 tests)
+   - `cd d:\2026\TracePilot\backend; npm test` (8 tests)
    - `cd d:\2026\TracePilot\sdk; npm test` (4 tests)

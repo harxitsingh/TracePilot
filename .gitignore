@@ -1,20 +1,20 @@
 # Dependencies
 node_modules/
-client/node_modules/
-server/node_modules/
+frontend/node_modules/
+backend/node_modules/
 
 # Build output
 dist/
-client/dist/
+frontend/dist/
 
 # Environment variables & secrets (keep .env.example files tracked)
 .env
 .env.local
 .env.*.local
-server/.env
-server/.env.local
-client/.env
-client/.env.local
+backend/.env
+backend/.env.local
+frontend/.env
+frontend/.env.local
 
 # Logs
 *.log

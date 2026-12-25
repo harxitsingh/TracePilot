@@ -22,9 +22,9 @@
 | **1–8** | Landing page, dashboard UI, MongoDB Atlas auth, projects, hashed API keys, `@tracepilot/express` SDK, ingestion, Socket.IO analytics, error fingerprinting, process health, Mongoose metadata, alerts, deployment comparisons | **Complete & Verified** (checkpoint `bf8ff72`) |
 | **9** | Standalone `examples/shop-api/` Express + Mongoose app (separate DB `tracepilot_shop_example`, control panel, bounded traffic generator) | **Complete & Verified** |
 | **10** | Route-level `React.lazy` code splitting, Vite `manualChunks`, `:focus-visible` & `prefers-reduced-motion`, responsive/link audit | **Complete & Verified** |
-| **11** | Automated `node --test` suites (`server` + `sdk`), bounded local SDK overhead benchmark, `npm audit`, secret scan, browser regression | **Complete & Verified** |
+| **11** | Automated `node --test` suites (`backend` + `sdk`), bounded local SDK overhead benchmark, `npm audit`, secret scan, browser regression | **Complete & Verified** |
 | **12** | Complete documentation suite (`docs/`), updated `README.md` & `LEARNING.md` | **Complete** |
-| **13** | Production deployment prep (`trust proxy`, env validation, graceful shutdown, `COOKIE_SAME_SITE`, `client/vercel.json`, `render.yaml`, `sdk` pack dry-run) | **Complete (Not Deployed)** |
+| **13** | Production deployment prep (`trust proxy`, env validation, graceful shutdown, `COOKIE_SAME_SITE`, `frontend/vercel.json`, `render.yaml`, `sdk` pack dry-run) | **Complete (Not Deployed)** |
 
 > *The `@tracepilot/express` SDK lives locally at `sdk/` and is **NOT** published to npm. No live hosting deployment has been performed.*
 
@@ -83,7 +83,7 @@ TracePilot/
 │   ├── public/                  # Vanilla JS dark control panel
 │   ├── scripts/generateTraffic.js
 │   └── README.md
-├── server/                      # Express + Socket.IO + Mongoose backend
+├── backend/                      # Express + Socket.IO + Mongoose backend
 │   ├── server.js
 │   ├── .env.example
 │   ├── config/db.js
@@ -94,7 +94,7 @@ TracePilot/
 │   ├── services/                # socket.js, alertEvaluator.js
 │   ├── utils/apiKey.js
 │   └── tests/analytics.test.js
-└── client/                      # React + Vite + Tailwind dashboard
+└── frontend/                      # React + Vite + Tailwind dashboard
     ├── vercel.json              # SPA rewrite rule for client-side routing
     ├── vite.config.js           # Vendor manualChunks code splitting
     ├── .env.example
@@ -109,8 +109,8 @@ TracePilot/
 - **MongoDB Atlas** account (with current IP added to IP Access List)
 
 Configure `.env` files from the provided examples (never commit `.env`):
-- `server/.env` (from `server/.env.example`): `PORT=5000`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, `NODE_ENV=development` (optional `COOKIE_SAME_SITE`).
-- `client/.env` (from `client/.env.example`): `VITE_API_BASE_URL=http://localhost:5000/api`.
+- `backend/.env` (from `backend/.env.example`): `PORT=5000`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, `NODE_ENV=development` (optional `COOKIE_SAME_SITE`).
+- `frontend/.env` (from `frontend/.env.example`): `VITE_API_BASE_URL=http://localhost:5000/api`.
 - `examples/shop-api/.env` (from `examples/shop-api/.env.example`): `PORT=5001`, `TRACEPILOT_API_KEY`, `TRACEPILOT_ENDPOINT=http://localhost:5000/api/ingest/events`, `MONGODB_URI`, `NODE_ENV=development`.
 
 ---
@@ -119,12 +119,12 @@ Configure `.env` files from the provided examples (never commit `.env`):
 
 ```powershell
 # Terminal 1 — TracePilot Backend (:5000)
-Set-Location "d:\2026\TracePilot\server"
+Set-Location "d:\2026\TracePilot\backend"
 npm install
 npm run dev
 
 # Terminal 2 — TracePilot Frontend (:5173)
-Set-Location "d:\2026\TracePilot\client"
+Set-Location "d:\2026\TracePilot\frontend"
 npm install
 npm run dev
 
@@ -183,20 +183,20 @@ See [sdk/README.md](./sdk/README.md) and [examples/shop-api/README.md](./example
 ## 11. Testing & Actual Verified Results
 
 ```powershell
-Set-Location "d:\2026\TracePilot\server"; npm test
+Set-Location "d:\2026\TracePilot\backend"; npm test
 # Database-dependent integration tests (requires running server + MongoDB Atlas):
-Set-Location "d:\2026\TracePilot\server"; npm run test:integration
+Set-Location "d:\2026\TracePilot\backend"; npm run test:integration
 Set-Location "d:\2026\TracePilot\sdk"; npm test
-Set-Location "d:\2026\TracePilot\client"; npm run build
+Set-Location "d:\2026\TracePilot\frontend"; npm run build
 ```
 
-- **Server unit tests (`server/ npm test`)**: `10/10 PASS` (`calculatePercentile` incl. outliers, `parseTimeRange`, API key generation/hashing/rejection, strict 24-hex `isValidObjectId`).
-- **Live Atlas integration tests (`server/ npm run test:integration`)**: `7/7 PASS` (HTTP auth, security headers, CSRF, cross-account `403` isolation, API key revoke/reject, atomic non-consecutive & concurrent error dedup via `IngestedErrorEvent`, newest-120 `getServerHealth`, alert cooldown, Socket.IO room auth & immediate password-change disconnect, deployment comparison).
+- **Server unit tests (`backend/ npm test`)**: `10/10 PASS` (`calculatePercentile` incl. outliers, `parseTimeRange`, API key generation/hashing/rejection, strict 24-hex `isValidObjectId`).
+- **Live Atlas integration tests (`backend/ npm run test:integration`)**: `7/7 PASS` (HTTP auth, security headers, CSRF, cross-account `403` isolation, API key revoke/reject, atomic non-consecutive & concurrent error dedup via `IngestedErrorEvent`, newest-120 `getServerHealth`, alert cooldown, Socket.IO room auth & immediate password-change disconnect, deployment comparison).
 - **SDK unit & reliability tests (`sdk/ npm test`)**: `9/9 PASS` (normalization, router-prefix preservation, header omission, error redaction, unreachable collector, `maxRetries: 0`, `errorCaptured: true`, `401` no-retry, duplicate Mongoose guard, `maxQueueSize` bounded queue drop).
 - **ShopAPI end-to-end integration (Atlas)**: `PASS` (`tracepilot_shop_example` DB isolation, control panel zero-secret exposure, `8` requests streamed live over Socket.IO, `6` Mongoose ops incl. `CastError` failure, `occurrences: 1` with `token=[REDACTED]`, `NODE_ENV=production` returns `403` on `/api/demo/error`, temporary data cleaned up).
 - **Authenticated browser regression (`http://localhost:5173`)**: `9/9 PASS` (register, EmptyWorkspace, accessible modal `Escape`/focus trap, project/alert/deployment CRUD + `ConfirmModal` delete, one-time API key secret + revoke, `30d` `RetentionBanner` show/clear, debounced search, logout + protected route redirect; `0` console errors, `0` unexpected failed requests).
 - **Frontend production build**: `PASS` (**main JavaScript chunk** `190.70 kB` / `58.90 kB` gzip; previously `981.01 kB` before code splitting — total app size is split across lazy route & vendor chunks; zero >500 kB warnings).
-- **Dependency audits (`npm audit`)**: `0` vulnerabilities in `server/`, `client/`, and `examples/shop-api/`; `0` dependencies in `sdk/`.
+- **Dependency audits (`npm audit`)**: `0` vulnerabilities in `backend/`, `frontend/`, and `examples/shop-api/`; `0` dependencies in `sdk/`.
 - **CI workflow (`.github/workflows/ci.yml`)**: Created locally (runs `npm ci`, server unit tests, SDK unit tests, frontend build, ShopAPI syntax checks on Node `22`). **Not yet executed remotely on GitHub.**
 - **SDK package inspection (`npm pack --dry-run`)**: `PASS` (`3` files only: `README.md`, `index.js`, `package.json`; `5.3 kB` packed, `15.6 kB` unpacked).
 - **Bounded local SDK overhead** (Node `v24.12.0`, `win32 x64`, 300 sequential localhost requests, stub collector — not a production-scale benchmark): baseline `0.501ms` avg (`0.890ms` P95) vs. with SDK `0.853ms` avg (`1.385ms` P95), `+0.351ms` avg overhead.
