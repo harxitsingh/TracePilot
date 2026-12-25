@@ -2,32 +2,32 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import Sidebar from './components/Sidebar';
-import ProtectedRoute from './components/ProtectedRoute';
+import Navbar from './components/navigation/Navbar';
+import Footer from './components/navigation/Footer';
+import DashboardLayout from './layouts/DashboardLayout';
+import ProtectedRoute from './components/common/ProtectedRoute';
 import { useAuth } from './context/AuthContext';
 
 // Keep landing page eager for fast initial paint; lazy-load dashboard & secondary routes
-import Home from './pages/Home';
-const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+import Home from './pages/public/Home';
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 
-const Overview = lazy(() => import('./pages/Overview'));
-const LiveRequests = lazy(() => import('./pages/LiveRequests'));
-const Endpoints = lazy(() => import('./pages/Endpoints'));
-const Errors = lazy(() => import('./pages/Errors'));
-const Performance = lazy(() => import('./pages/Performance'));
-const Database = lazy(() => import('./pages/Database'));
-const ServerHealth = lazy(() => import('./pages/ServerHealth'));
-const Deployments = lazy(() => import('./pages/Deployments'));
-const Alerts = lazy(() => import('./pages/Alerts'));
-const Projects = lazy(() => import('./pages/Projects'));
-const ApiKeys = lazy(() => import('./pages/ApiKeys'));
-const Settings = lazy(() => import('./pages/Settings'));
-const Documentation = lazy(() => import('./pages/Documentation'));
+const Overview = lazy(() => import('./pages/dashboard/Overview'));
+const LiveRequests = lazy(() => import('./pages/dashboard/LiveRequests'));
+const Endpoints = lazy(() => import('./pages/dashboard/Endpoints'));
+const Errors = lazy(() => import('./pages/dashboard/Errors'));
+const Performance = lazy(() => import('./pages/dashboard/Performance'));
+const Database = lazy(() => import('./pages/dashboard/Database'));
+const ServerHealth = lazy(() => import('./pages/dashboard/ServerHealth'));
+const Deployments = lazy(() => import('./pages/dashboard/Deployments'));
+const Alerts = lazy(() => import('./pages/dashboard/Alerts'));
+const Projects = lazy(() => import('./pages/dashboard/Projects'));
+const ApiKeys = lazy(() => import('./pages/dashboard/ApiKeys'));
+const Settings = lazy(() => import('./pages/dashboard/Settings'));
+const Documentation = lazy(() => import('./pages/public/Documentation'));
 
 // Clean fallback loader shown briefly while a lazy route chunk downloads
 function PageLoader() {
@@ -96,7 +96,7 @@ export default function App() {
             path="/dashboard"
             element={
               <ProtectedRoute>
-                <Sidebar />
+                <DashboardLayout />
               </ProtectedRoute>
             }
           >

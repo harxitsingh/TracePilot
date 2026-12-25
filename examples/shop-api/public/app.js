@@ -27,6 +27,15 @@ async function checkStatus() {
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderResults() {
   if (results.length === 0) {
     resultsBody.innerHTML = '<tr class="empty-row"><td colspan="6">Click any button above to send real requests.</td></tr>';
@@ -37,12 +46,12 @@ function renderResults() {
     .map((r) => {
       const cls = r.status >= 500 ? 'code-err' : r.status >= 400 ? 'code-warn' : 'code-ok';
       return `<tr>
-        <td class="mono muted">${r.time}</td>
-        <td>${r.label}</td>
-        <td class="mono">${r.method}</td>
-        <td class="mono">${r.path}</td>
-        <td class="mono ${cls}">${r.status}</td>
-        <td class="mono">${r.durationMs}ms</td>
+        <td class="mono muted">${escapeHtml(r.time)}</td>
+        <td>${escapeHtml(r.label)}</td>
+        <td class="mono">${escapeHtml(r.method)}</td>
+        <td class="mono">${escapeHtml(r.path)}</td>
+        <td class="mono ${cls}">${escapeHtml(r.status)}</td>
+        <td class="mono">${escapeHtml(r.durationMs)}ms</td>
       </tr>`;
     })
     .join('');

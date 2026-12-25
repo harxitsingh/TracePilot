@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import RequestEvent from '../models/RequestEvent.js';
 import ErrorLog from '../models/ErrorLog.js';
+import IngestedErrorEvent from '../models/IngestedErrorEvent.js';
 import ServerMetric from '../models/ServerMetric.js';
 import DbMetric from '../models/DbMetric.js';
 import { verifyApiKey } from '../utils/apiKey.js';
@@ -103,8 +104,15 @@ export async function ingestEvents(req, res, next) {
         typeof evt.eventId === 'string' && evt.eventId.trim()
           ? evt.eventId.trim().slice(0, 80)
           : crypto.randomUUID();
-      const ts = evt.timestamp ? new Date(evt.timestamp) : new Date();
-      const validTs = Number.isNaN(ts.getTime()) ? new Date() : ts;
+      const nowMs = Date.now();
+      const parsedTs = evt.timestamp ? new Date(evt.timestamp) : new Date(nowMs);
+      const tsMs = parsedTs.getTime();
+      const MAX_PAST_MS = 30 * 24 * 60 * 60 * 1000;
+      const MAX_FUTURE_MS = 10 * 60 * 1000;
+      const validTs =
+        Number.isNaN(tsMs) || tsMs < nowMs - MAX_PAST_MS || tsMs > nowMs + MAX_FUTURE_MS
+          ? new Date(nowMs)
+          : parsedTs;
 
       if (evt.type === 'request') {
         const method = String(evt.method || 'GET').toUpperCase();
@@ -125,26 +133,31 @@ export async function ingestEvents(req, res, next) {
 
         const endpoint = normalizeEndpoint(evt.endpoint);
         let errorFingerprint = null;
+        let autoErrorPayload = null;
 
-        // Auto-group HTTP 5xx responses as errors even without an explicit stack trace
+        // Compute fingerprint for 5xx responses (and link RequestEvent -> ErrorLog).
+        // Only auto-create an ErrorLog if SDK captureError did NOT already emit a type:'error' event.
         if (statusCode >= 500) {
-          const errorType = sanitizeText(evt.errorType || `HTTP_${statusCode}`, 120);
+          const errorType = sanitizeText(evt.errorType || `HTTP_${statusCode}`, 120) || `HTTP_${statusCode}`;
           const message = sanitizeText(
             evt.errorMessage || `Server responded with HTTP ${statusCode} on ${method} ${endpoint}`,
             500
           );
           errorFingerprint = computeErrorFingerprint(projectId, errorType, method, endpoint, message);
-          errorPayloads.push({
-            fingerprint: errorFingerprint,
-            errorType,
-            message,
-            stackTrace: sanitizeText(evt.stackTrace || '', 4000),
-            method,
-            endpoint,
-            statusCode,
-            requestId: eventId,
-            timestamp: validTs,
-          });
+          if (evt.errorCaptured !== true) {
+            autoErrorPayload = {
+              fingerprint: errorFingerprint,
+              errorType,
+              message,
+              stackTrace: sanitizeText(evt.stackTrace || '', 4000),
+              method,
+              endpoint,
+              statusCode,
+              requestId: eventId,
+              eventId,
+              timestamp: validTs,
+            };
+          }
         }
 
         requestDocs.push({
@@ -158,6 +171,7 @@ export async function ingestEvents(req, res, next) {
           version: sanitizeText(evt.version || '', 40),
           errorFingerprint,
           timestamp: validTs,
+          _autoErrorPayload: autoErrorPayload,
         });
       } else if (evt.type === 'error') {
         const method = ALLOWED_METHODS.includes(String(evt.method || '').toUpperCase())
@@ -180,6 +194,7 @@ export async function ingestEvents(req, res, next) {
           endpoint,
           statusCode,
           requestId: sanitizeText(evt.requestId || eventId, 80),
+          eventId,
           timestamp: validTs,
         });
       } else if (evt.type === 'health') {
@@ -243,14 +258,24 @@ export async function ingestEvents(req, res, next) {
     // Helper to insert batches ignoring duplicate eventId errors (11000)
     async function insertDeduped(Model, docs) {
       if (docs.length === 0) return [];
+      const cleanDocs = docs.map(({ _autoErrorPayload: _ignore, ...rest }) => rest);
       try {
-        return await Model.insertMany(docs, { ordered: false });
+        await Model.insertMany(cleanDocs, { ordered: false });
+        return docs;
       } catch (err) {
         if (err.code === 11000 || err.writeErrors) {
+          const writeErrors = Array.isArray(err.writeErrors) ? err.writeErrors : [];
+          const nonDup = writeErrors.find((w) => w.code !== 11000);
+          if (nonDup) throw err;
           const dupIds = new Set(
-            (err.writeErrors || [])
-              .filter((w) => w.code === 11000)
-              .map((w) => w.err?.op?.eventId)
+            writeErrors
+              .map((w) => {
+                if (typeof w.index === 'number' && cleanDocs[w.index]) {
+                  return cleanDocs[w.index].eventId;
+                }
+                return w.err?.op?.eventId;
+              })
+              .filter(Boolean)
           );
           return docs.filter((d) => !dupIds.has(d.eventId));
         }
@@ -262,8 +287,31 @@ export async function ingestEvents(req, res, next) {
     const insertedHealth = await insertDeduped(ServerMetric, healthDocs);
     const insertedDb = await insertDeduped(DbMetric, dbDocs);
 
-    // Upsert grouped errors deterministically by fingerprint
+    // Only auto-create ErrorLog entries for NEWLY inserted (non-duplicate) 5xx requests
+    for (const reqDoc of insertedRequests) {
+      if (reqDoc._autoErrorPayload) {
+        errorPayloads.push(reqDoc._autoErrorPayload);
+      }
+    }
+
+    // Atomically deduplicate & upsert grouped errors by fingerprint + event/request receipt.
+    // Unique index on IngestedErrorEvent prevents double-counting under non-consecutive
+    // retries AND concurrent ingestion requests (zero race condition).
+    let processedErrors = 0;
     for (const errItem of errorPayloads) {
+      const dedupToken = errItem.requestId || errItem.eventId;
+      if (dedupToken) {
+        const dedupKey = `${errItem.fingerprint}:${dedupToken}`.slice(0, 200);
+        try {
+          await IngestedErrorEvent.create({ projectId, dedupKey });
+        } catch (dedupErr) {
+          if (dedupErr?.code === 11000) {
+            continue; // Already counted by an earlier or concurrent batch
+          }
+          throw dedupErr;
+        }
+      }
+
       const updatedErr = await ErrorLog.findOneAndUpdate(
         { projectId, fingerprint: errItem.fingerprint },
         {
@@ -287,6 +335,7 @@ export async function ingestEvents(req, res, next) {
       );
 
       if (updatedErr) {
+        processedErrors += 1;
         emitToProject(projectId, 'error:new', {
           id: updatedErr._id,
           errorType: updatedErr.errorType,
@@ -333,10 +382,10 @@ export async function ingestEvents(req, res, next) {
 
     return res.status(202).json({
       success: true,
-      accepted: insertedRequests.length + insertedHealth.length + insertedDb.length + errorPayloads.length,
+      accepted: insertedRequests.length + insertedHealth.length + insertedDb.length + processedErrors,
       breakdown: {
         requests: insertedRequests.length,
-        errors: errorPayloads.length,
+        errors: processedErrors,
         health: insertedHealth.length,
         db: insertedDb.length,
       },

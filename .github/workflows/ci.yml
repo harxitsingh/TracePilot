@@ -1,0 +1,46 @@
+name: TracePilot CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Run backend unit tests (no Atlas required)
+        working-directory: server
+        run: npm test
+
+      - name: Run SDK unit tests (zero dependencies)
+        working-directory: sdk
+        run: npm test
+
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Build frontend production bundle
+        working-directory: client
+        run: npm run build
+
+      - name: Install ShopAPI dependencies and syntax-check JS files
+        working-directory: examples/shop-api
+        run: |
+          npm ci
+          find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check

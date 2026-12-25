@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { calculatePercentile, parseTimeRange } from '../controllers/monitoringController.js';
+import { calculatePercentile, parseTimeRange } from '../utils/analytics.js';
+import { isValidObjectId } from '../controllers/projectController.js';
 import {
   API_KEY_PREFIX,
   generateRawApiKey,
@@ -67,4 +68,19 @@ test('verifyApiKey immediately rejects malformed keys without hitting DB', async
   assert.equal(await verifyApiKey(null), null);
   assert.equal(await verifyApiKey('invalid_prefix_123'), null);
   assert.equal(await verifyApiKey('tp_live_too_short'), null);
+});
+
+test('isValidObjectId strictly requires 24-hex ObjectId strings', () => {
+  assert.equal(isValidObjectId('507f1f77bcf86cd799439011'), true);
+  assert.equal(isValidObjectId('123456789012'), false); // 12-char string accepted by loose Mongoose check
+  assert.equal(isValidObjectId('not-an-id'), false);
+  assert.equal(isValidObjectId(null), false);
+  assert.equal(isValidObjectId(''), false);
+});
+
+test('calculatePercentile handles large latency outliers accurately', () => {
+  const sorted = [10, 12, 15, 18, 20, 22, 24, 25, 28, 30, 5000];
+  assert.equal(calculatePercentile(sorted, 50), 22);
+  assert.equal(calculatePercentile(sorted, 95), 5000);
+  assert.equal(calculatePercentile(sorted, 99), 5000);
 });

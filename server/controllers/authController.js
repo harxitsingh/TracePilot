@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { AUTH_COOKIE_NAME } from '../middleware/authMiddleware.js';
+import { disconnectUserSockets } from '../services/socket.js';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -40,16 +41,20 @@ function getCookieOptions(remember = true) {
   return options;
 }
 
-// Signs a JWT containing only the user's MongoDB ID (never password or secrets)
-function signToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
-  });
+// Signs a JWT containing only the user's MongoDB ID and tokenVersion (never password or secrets)
+function signToken(user) {
+  return jwt.sign(
+    { id: user._id, tv: user.tokenVersion ?? 0 },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: '7d',
+    }
+  );
 }
 
 // Attaches JWT cookie to the HTTP response
-function sendAuthCookie(res, userId, remember = true) {
-  const token = signToken(userId);
+function sendAuthCookie(res, user, remember = true) {
+  const token = signToken(user);
   res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions(remember));
 }
 
@@ -102,7 +107,7 @@ export async function register(req, res, next) {
 
     const user = await User.create({ name, email, password });
 
-    sendAuthCookie(res, user._id, true);
+    sendAuthCookie(res, user, true);
 
     return res.status(201).json({
       success: true,
@@ -150,7 +155,7 @@ export async function login(req, res, next) {
       });
     }
 
-    sendAuthCookie(res, user._id, remember);
+    sendAuthCookie(res, user, remember);
 
     return res.status(200).json({
       success: true,
@@ -272,9 +277,13 @@ export async function changePassword(req, res, next) {
     }
 
     user.password = newPassword;
-    // Any JWT issued at or before this timestamp will now be rejected by authMiddleware
+    // Increment tokenVersion & set passwordChangedAt so all prior JWTs become invalid immediately
     user.passwordChangedAt = new Date();
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
+
+    // Immediately terminate any open WebSocket connections authenticated with the old session
+    disconnectUserSockets(user._id);
 
     // Clear the current cookie so the user re-authenticates cleanly with the new password
     const { maxAge: _maxAge, ...clearOpts } = getCookieOptions(false);

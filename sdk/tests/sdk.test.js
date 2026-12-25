@@ -202,3 +202,137 @@ test('SDK bounded queue drops oldest events when collector is slow', async () =>
 
   assert.equal(received.length, 15); // 5 in first batch + 10 retained in capped queue
 });
+
+test('SDK respects maxRetries: 0 without adding backoff retry delays', async () => {
+  let errCount = 0;
+  const start = Date.now();
+  const monitor = tracepilot({
+    apiKey: 'tp_live_' + 'e'.repeat(64),
+    endpoint: 'http://127.0.0.1:59997/nope',
+    timeoutMs: 300,
+    maxRetries: 0,
+    captureHealth: false,
+    onError: () => {
+      errCount += 1;
+    },
+  });
+
+  const req = { method: 'GET', originalUrl: '/fast-fail' };
+  const res = { statusCode: 200, listeners: {}, on(ev, fn) { this.listeners[ev] = fn; } };
+  monitor(req, res, () => res.listeners.finish());
+  await monitor.shutdown();
+  const elapsed = Date.now() - start;
+
+  assert.equal(errCount, 1);
+  // With maxRetries=2 backoff alone would be >= 750ms (250 + 500)
+  assert.ok(elapsed < 600, `Expected fast failure with maxRetries:0, took ${elapsed}ms`);
+});
+
+test('SDK marks request event errorCaptured:true when captureError already ran', async () => {
+  const stub = await startCollectorStub();
+  const monitor = tracepilot({
+    apiKey: 'tp_live_' + 'f'.repeat(64),
+    endpoint: stub.url,
+    captureStack: false,
+    captureHealth: false,
+  });
+
+  const req = { method: 'GET', originalUrl: '/boom', url: '/boom' };
+  const res = {
+    statusCode: 500,
+    writableEnded: true,
+    listeners: {},
+    on(ev, fn) {
+      this.listeners[ev] = fn;
+    },
+  };
+
+  monitor(req, res, () => {
+    monitor.captureError(new Error('Boom'), req, res, () => {
+      res.listeners.finish();
+    });
+  });
+
+  await monitor.shutdown();
+  await stub.close();
+
+  const errEvt = stub.received.find((e) => e.type === 'error');
+  const reqEvt = stub.received.find((e) => e.type === 'request');
+  assert.ok(errEvt, 'Expected standalone error event');
+  assert.ok(reqEvt, 'Expected request event');
+  assert.equal(reqEvt.errorCaptured, true);
+  assert.equal(errEvt.requestId, reqEvt.eventId);
+});
+
+test('SDK does not retry HTTP 401/400 responses from collector', async () => {
+  let attempts = 0;
+  let onErrorCalled = false;
+  const srv = http.createServer((req, res) => {
+    attempts += 1;
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end('{"success":false}');
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+
+  const monitor = tracepilot({
+    apiKey: 'tp_live_' + '1'.repeat(64),
+    endpoint: `http://127.0.0.1:${srv.address().port}/api/ingest/events`,
+    maxRetries: 2,
+    captureHealth: false,
+    onError: () => {
+      onErrorCalled = true;
+    },
+  });
+
+  const req = { method: 'GET', originalUrl: '/revoked' };
+  const res = { statusCode: 200, listeners: {}, on(ev, fn) { this.listeners[ev] = fn; } };
+  monitor(req, res, () => res.listeners.finish());
+  await monitor.shutdown();
+  await new Promise((r) => srv.close(r));
+
+  assert.equal(attempts, 1);
+  assert.equal(onErrorCalled, true);
+});
+
+test('SDK monitorMongoose guards against duplicate plugin registration', () => {
+  let pluginCalls = 0;
+  const fakeMongoose = {
+    plugin() {
+      pluginCalls += 1;
+    },
+  };
+  const monitor = tracepilot({
+    apiKey: '',
+    captureHealth: false,
+  });
+
+  monitor.monitorMongoose(fakeMongoose);
+  monitor.monitorMongoose(fakeMongoose);
+  assert.equal(pluginCalls, 1);
+  monitor.shutdown();
+});
+
+test('SDK preserves mounted Router prefix when Express clears req.baseUrl on errors', async () => {
+  const stub = await startCollectorStub();
+  const monitor = tracepilot({
+    apiKey: 'tp_live_' + '2'.repeat(64),
+    endpoint: stub.url,
+    captureHealth: false,
+  });
+
+  // Simulate Express error-handling middleware after exiting app.use('/api', router)
+  const req = {
+    method: 'GET',
+    originalUrl: '/api/products/507f1f77bcf86cd799439011?debug=1',
+    baseUrl: '', // Cleared by Express when exiting Router
+    route: { path: '/products/:id' },
+  };
+  const res = { statusCode: 500 };
+
+  monitor.captureError(new Error('Router error'), req, res, () => {});
+  await monitor.shutdown();
+  await stub.close();
+
+  assert.equal(stub.received.length, 1);
+  assert.equal(stub.received[0].endpoint, '/api/products/:id');
+});

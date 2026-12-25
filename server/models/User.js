@@ -27,10 +27,14 @@ const userSchema = new mongoose.Schema(
       minlength: [8, 'Password must be at least 8 characters'],
       select: false, // Never include password hash in normal queries
     },
-    // Tracks when password was last changed so older JWT cookies become invalid
+    // Tracks when password was last changed and token version so older JWT cookies become invalid
     passwordChangedAt: {
       type: Date,
       default: null,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   {

@@ -78,12 +78,31 @@ export async function updateAlert(req, res, next) {
       return res.status(404).json({ success: false, message: 'Alert rule not found.' });
     }
 
-    if (req.body.name !== undefined) rule.name = String(req.body.name).trim();
-    if (req.body.type !== undefined && ALLOWED_TYPES.includes(req.body.type)) {
+    if (req.body.name !== undefined) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (name.length < 2 || name.length > 80) {
+        return res.status(400).json({
+          success: false,
+          message: 'Alert name must be between 2 and 80 characters.',
+        });
+      }
+      rule.name = name;
+    }
+    if (req.body.type !== undefined) {
+      if (!ALLOWED_TYPES.includes(req.body.type)) {
+        return res.status(400).json({ success: false, message: 'Invalid alert rule type.' });
+      }
       rule.type = req.body.type;
     }
-    if (req.body.threshold !== undefined && Number.isFinite(Number(req.body.threshold))) {
-      rule.threshold = Math.max(0, Number(req.body.threshold));
+    if (req.body.threshold !== undefined) {
+      const threshold = Number(req.body.threshold);
+      if (!Number.isFinite(threshold) || threshold < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Threshold must be a non-negative number.',
+        });
+      }
+      rule.threshold = threshold;
     }
     if (req.body.windowMinutes !== undefined) {
       rule.windowMinutes = Math.min(60, Math.max(1, Number(req.body.windowMinutes) || 5));

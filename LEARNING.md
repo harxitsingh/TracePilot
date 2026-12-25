@@ -495,3 +495,38 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 - Graceful `SIGTERM`/`SIGINT` shutdown stops the alert scheduler, closes Socket.IO, drains HTTP connections, and closes Mongoose cleanly.
 - `COOKIE_SAME_SITE` supports `strict` (recommended same-site domains) or `none` (cross-domain HTTPS with `secure: true`).
 - See [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md), [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), and [docs/INTERVIEW.md](./docs/INTERVIEW.md) for full details.
+
+---
+
+# Post-Phase 13 Audit & Final Targeted Improvements
+
+## 33. Atomic Concurrent Error Deduplication (`IngestedErrorEvent`)
+- Previously, checking `ErrorLog.lastRequestId` before incrementing `occurrences` had two subtle bugs: **non-consecutive retries** (R1 → R2 → delayed retry of R1) and **concurrent race conditions** (two simultaneous requests carrying R1 both reading before either writes).
+- Fixed using a dedicated receipt collection (`server/models/IngestedErrorEvent.js`) with:
+  - A **unique compound index** `{ projectId: 1, dedupKey: 1 }` so MongoDB enforces atomicity (duplicate inserts throw `11000` and are skipped).
+  - A **7-day TTL index** (`expireAfterSeconds: 604800`) aligned with `RequestEvent` so deduplication receipts never grow unboundedly.
+  - Cascade deletion inside `deleteProject()`.
+
+## 34. Session & Socket.IO Revocation (`tokenVersion` + `disconnectUserSockets`)
+- Added `tokenVersion` on `User` and embedded `tv` inside JWTs so password changes invalidate prior tokens **even within the same second** (eliminating `iat` 1-second rounding races).
+- Authenticated Socket.IO connections join a private `user:<id>` room and track JWT `exp`. Password changes call `disconnectUserSockets(user._id)` to immediately terminate open sockets, and expired sockets disconnect on timeout or next `project:join`.
+- **Honest limitation:** Logout (`POST /api/auth/logout`) is stateless — it clears the browser cookie and calls `disconnectSocket()` on the client, so a previously copied JWT remains valid until expiration or a password change.
+
+## 35. Express Router Prefix Bug Caught by Live E2E Testing
+- When an error exits an Express mounted `Router` (`app.use('/api', apiRoutes)`) into app-level error middleware (`app.use(monitor.captureError)`), Express resets `req.baseUrl` to `""`, dropping `/api` from error paths (`/demo/error` instead of `/api/demo/error`).
+- Fixed in `sdk/index.js` (`normalizePath`) by reconstructing the mount prefix from `originalUrl` segment count while keeping parameterized templates like `/api/products/:id` intact.
+
+## 36. Frontend Reliability & Accessibility Improvements
+- **`useDebounce` (`client/src/hooks/useDebounce.js`)**: 280ms debounce + `requestSeqRef` stale-response cancellation on `LiveRequests` and `Errors`.
+- **`RetentionBanner` (`client/src/components/common/RetentionBanner.jsx`)**: Consistent `7-day` TTL notice across `Overview`, `LiveRequests`, `Endpoints`, `Performance`, `Database`, and `ServerHealth` when `30d` is selected; clears immediately on range change.
+- **`AccessibleModal` & `ConfirmModal` (`client/src/components/modals/`)**: Portaled `role="dialog"` modals with `aria-modal`, `aria-labelledby`, initial focus, Tab/Shift+Tab focus trapping, `Escape` dismissal, focus restoration, loading states, and inline error display. Stores `onClose`/`closeOnEscape` in refs so inline parent callbacks never steal focus while typing.
+
+## 37. Separated Tests & GitHub Actions CI
+- **`server/tests/analytics.test.js` (`npm test`, 10 tests)** and **`sdk/tests/sdk.test.js` (`npm test`, 9 tests)** run offline with zero Atlas dependency.
+- **`server/tests/integration.test.js` (`npm run test:integration`, 7 tests)** tests live MongoDB Atlas, cross-account isolation, API keys, concurrent error dedup, health latest-120 ordering, alert cooldown, Socket.IO auth/disconnect, and deployments.
+- **`.github/workflows/ci.yml`** runs `npm ci`, backend unit tests, SDK unit tests, frontend build, and ShopAPI syntax checks on Node `22`.
+
+## 38. Modular Folder Organization (`docs/FOLDER_STRUCTURE.md`)
+- Organized `client/src/` into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, `hooks/`, `context/`, `services/`, `utils/formatters.js`, and `data/`.
+- Extracted `parseTimeRange` and `calculatePercentile` into `server/utils/analytics.js` so services (`alertEvaluator.js`) and controllers (`deploymentController.js`, `monitoringController.js`) import from pure `utils/` instead of another controller.
+- See [docs/FOLDER_STRUCTURE.md](./docs/FOLDER_STRUCTURE.md) for the complete map and beginner reading order.

@@ -18,13 +18,15 @@ Read TracePilot's code in this order to understand the full system quickly befor
 | 8 | `server/utils/apiKey.js` | Secure API key crypto | `generateRawApiKey` (`randomBytes(32)`), `hashApiKey` (SHA-256), `verifyApiKey` (`timingSafeEqual`) |
 | 9 | `server/controllers/projectController.js` | Project CRUD + tenant guard | `findOwnedProject`, `isValidObjectId`, cascade delete |
 | 10 | `server/controllers/ingestController.js` | Batch telemetry ingestion | `ingestEvents`, `computeErrorFingerprint`, `insertDeduped`, `emitToProject` |
-| 11 | `server/controllers/monitoringController.js` | MongoDB aggregations & percentiles | `parseTimeRange`, `calculatePercentile`, `getOverview`, `getRequests`, `getRequestDetail`, `getEndpoints`, `getPerformance`, `getErrors`, `getServerHealth`, `getDatabaseStats` |
-| 12 | `server/services/socket.js` | Authenticated WebSocket streaming | `initSocketIO`, `parseCookies`, `project:join` ownership check, `emitToProject` |
+| 11 | `server/utils/analytics.js` & `server/controllers/monitoringController.js` | Pure analytics helpers & MongoDB aggregations | `parseTimeRange`, `calculatePercentile`, `getOverview`, `getRequests`, `getRequestDetail`, `getEndpoints`, `getPerformance`, `getErrors`, `getServerHealth`, `getDatabaseStats` |
+| 12 | `server/services/socket.js` | Authenticated WebSocket streaming | `initSocketIO`, `parseCookies`, `project:join` ownership check, `emitToProject`, `disconnectUserSockets` |
 | 13 | `server/services/alertEvaluator.js` | Scheduled alert engine | `evaluateSingleRule`, `runAlertEvaluationPass`, `startAlertScheduler` (`.unref()`), `stopAlertScheduler` |
 | 14 | `server/controllers/deploymentController.js` | Before/after release comparisons | `computeWindowStats`, `compareDeployment` |
-| 15 | `client/src/App.jsx` | Route-level code splitting | `React.lazy`, `Suspense`, protected routes, `/demo` isolation |
+| 15 | `client/src/App.jsx` & `client/src/layouts/DashboardLayout.jsx` | Route-level code splitting & dashboard shell | `React.lazy`, `Suspense`, protected routes, `/demo` isolation, sidebar/topbar `<Outlet />` |
 | 16 | `client/src/context/AuthContext.jsx` | Session + project state | Real user auth vs isolated `ShopAPI` Demo Mode, project switcher |
 | 17 | `client/src/services/api.js` & `socket.js` | Backend communication | Axios `withCredentials: true`, `ECONNABORTED` handling, Socket.IO reconnect |
+| 18 | `client/src/components/modals/AccessibleModal.jsx` & `ConfirmModal.jsx` | Accessible dialogs | Focus trapping, `Escape` dismissal, focus restoration, destructive confirmations |
+| 19 | `client/src/hooks/useDebounce.js` & `client/src/utils/formatters.js` | Shared frontend helpers | Search debouncing (`280ms`), shared date/time/uptime formatters |
 
 ---
 
@@ -38,4 +40,4 @@ Follow `GET http://localhost:5001/api/products/507f1f77bcf86cd799439011` inside 
 4. **Batch flush**: When the queue reaches `batchSize` (or every `flushIntervalMs`), `sendBatch()` sends `POST http://localhost:5000/api/ingest/events` with `x-tracepilot-key`.
 5. **Ingestion (`server/controllers/ingestController.js`)**: `verifyApiKey()` hashes the key with SHA-256 and looks up the active `ApiKey`. `projectId` comes strictly from MongoDB. Events are deduped by `eventId` and inserted into `requestevents` and `dbmetrics` (7-day TTL).
 6. **Real-time push (`server/services/socket.js`)**: `emitToProject(projectId, 'request:new', ...)` pushes the request only to authenticated owners inside `project:<id>`.
-7. **Dashboard UI (`client/src/pages/LiveRequests.jsx` & `Overview.jsx`)**: Socket.IO listener appends the new row live while charts reflect MongoDB aggregations. Clicking a row fetches `GET /api/projects/:id/requests/:requestId` and opens the portal-rendered Request Details drawer.
+7. **Dashboard UI (`client/src/pages/dashboard/LiveRequests.jsx` & `Overview.jsx`)**: Socket.IO listener appends the new row live while charts reflect MongoDB aggregations. Clicking a row fetches `GET /api/projects/:id/requests/:requestId` and opens the portal-rendered Request Details drawer.

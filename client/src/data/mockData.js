@@ -709,28 +709,33 @@ export function generateInitialLiveRequests(count = 32) {
   return list;
 }
 
-export const sdkCodeSnippet = `import express from 'express';
-import tracepilot from '@tracepilot/express';
+export const sdkCodeSnippet = `const express = require('express');
+const mongoose = require('mongoose');
+// Local package: npm install ../TracePilot/sdk
+const tracepilot = require('@tracepilot/express');
 
 const app = express();
 app.use(express.json());
 
-// Initialize TracePilot middleware (local package: npm install ../TracePilot/sdk)
-app.use(tracepilot({
+const monitor = tracepilot({
   apiKey: process.env.TRACEPILOT_API_KEY,
-  project: 'ShopAPI',
-  environment: process.env.NODE_ENV,
-  sampleRate: 1.0,
-}));
-
-app.get('/api/services', async (req, res) => {
-  const services = await Service.find({ isActive: true });
-  res.json({ data: services });
+  endpoint: process.env.TRACEPILOT_ENDPOINT || 'http://localhost:5000/api/ingest/events',
+  environment: process.env.NODE_ENV || 'development',
+  version: '1.0.0',
+  captureStack: false,
 });
 
-app.listen(5000, () => {
-  console.log('Server running on port 5000');
-});`;
+// Register Mongoose metadata hooks BEFORE compiling models
+monitor.monitorMongoose(mongoose);
+app.use(monitor);
+
+app.get('/api/items', async (req, res) => {
+  const items = await Item.find();
+  res.json({ data: items });
+});
+
+app.use(monitor.captureError);
+app.listen(5001, () => console.log('Server running on port 5001'));`;
 
 export const faqItems = [
   {
@@ -739,7 +744,7 @@ export const faqItems = [
       'Yes. Authentication, project management, hashed API keys, telemetry ingestion, Socket.IO real-time streaming, error grouping, server health, Mongoose operation monitoring, alerts, and deployment comparison are all powered by Node.js, Express.js, and MongoDB Atlas. The @tracepilot/express SDK lives locally in sdk/ and is not published to npm.',
   },
   {
-    question: 'How will TracePilot collect metrics from Express.js later?',
+    question: 'How does TracePilot collect metrics from Express.js?',
     answer:
       'Install the local Express middleware package (npm install ../TracePilot/sdk). On each incoming request, it records HTTP method, normalized route, status code, and monotonic hrtime duration via res.on("finish") and sends batches asynchronously to /api/ingest/events.',
   },

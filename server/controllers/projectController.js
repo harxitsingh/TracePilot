@@ -3,6 +3,7 @@ import Project from '../models/Project.js';
 import ApiKey from '../models/ApiKey.js';
 import RequestEvent from '../models/RequestEvent.js';
 import ErrorLog from '../models/ErrorLog.js';
+import IngestedErrorEvent from '../models/IngestedErrorEvent.js';
 import ServerMetric from '../models/ServerMetric.js';
 import DbMetric from '../models/DbMetric.js';
 import AlertRule from '../models/AlertRule.js';
@@ -15,7 +16,7 @@ const ALLOWED_ENVIRONMENTS = ['development', 'staging', 'production'];
  * Validates that a string is a valid MongoDB ObjectId before querying.
  */
 export function isValidObjectId(id) {
-  return mongoose.Types.ObjectId.isValid(id);
+  return typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) && mongoose.Types.ObjectId.isValid(id);
 }
 
 /**
@@ -246,6 +247,7 @@ export async function deleteProject(req, res, next) {
       ApiKey.deleteMany({ projectId: project._id }),
       RequestEvent.deleteMany({ projectId: project._id }),
       ErrorLog.deleteMany({ projectId: project._id }),
+      IngestedErrorEvent.deleteMany({ projectId: project._id }),
       ServerMetric.deleteMany({ projectId: project._id }),
       DbMetric.deleteMany({ projectId: project._id }),
       AlertRule.deleteMany({ projectId: project._id }),

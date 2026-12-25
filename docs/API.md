@@ -36,7 +36,7 @@ Rate limit on `register` and `login`: **25 requests / 15 min / IP**.
 | `POST` | `/api/auth/logout` | Public | — | Clears `tracepilot_token` cookie |
 | `GET` | `/api/auth/me` | JWT Cookie | — | Returns `{ success, user }` |
 | `PUT` | `/api/auth/profile` | JWT Cookie | `{ name }` | Updates name (2–80 chars) |
-| `PUT` | `/api/auth/change-password` | JWT Cookie | `{ currentPassword, newPassword }` | Sets `passwordChangedAt`, invalidates older JWTs, clears cookie |
+| `PUT` | `/api/auth/change-password` | JWT Cookie | `{ currentPassword, newPassword }` | Increments `tokenVersion`, sets `passwordChangedAt`, invalidates older JWTs, clears cookie |
 
 ---
 
@@ -48,7 +48,7 @@ All routes require a valid JWT cookie (`protect`) and verify `ownerId === req.us
 | --- | --- | --- | --- |
 | `POST` | `/api/projects` | `{ name, description?, environment? }` | `environment`: `development` \| `staging` \| `production`. Returns `201`. |
 | `GET` | `/api/projects` | — | Lists current user's projects with `activeKeyCount`. |
-| `GET` | `/api/projects/:id` | `:id` (ObjectId) | Returns owned project (`400` invalid ID, `404` unowned/missing). |
+| `GET` | `/api/projects/:id` | `:id` (ObjectId) | Returns owned project (`400` invalid ID, `403` unowned, `404` missing). |
 | `PUT` | `/api/projects/:id` | `{ name?, description?, environment? }` | Updates owned project. |
 | `DELETE` | `/api/projects/:id` | — | Deletes project and cascades associated API keys / project records. |
 | `POST` | `/api/projects/:id/keys` | `{ name }` | Generates `tp_live_<64 hex>`. Returns `secretKey` **once** + masked `apiKey`. |
@@ -115,7 +115,7 @@ All routes require JWT cookie + verified project ownership. Common query param: 
 | `POST` | `/api/projects/:id/alerts` | `{ name, type, threshold, windowMinutes?, minSamples?, cooldownMinutes?, enabled? }` | `type`: `error_rate` \| `avg_latency` \| `p95_latency` \| `memory_mb` \| `missing_heartbeat`. |
 | `PUT` | `/api/projects/:id/alerts/:ruleId` | Partial/full rule fields | Updates rule. |
 | `PATCH` | `/api/projects/:id/alerts/:ruleId/toggle` | — | Toggles `enabled` flag. |
-| `DELETE` | `/api/projects/:id/alerts/:ruleId` | — | Deletes rule. |
+| `DELETE` | `/api/projects/:id/alerts/:ruleId` | — | Deletes rule and its associated `AlertHistory` records. |
 | `GET` | `/api/projects/:id/alerts/history` | — | Returns triggered alert history. |
 | `PATCH` | `/api/projects/:id/alerts/history/read` | — | Marks alerts as read. |
 

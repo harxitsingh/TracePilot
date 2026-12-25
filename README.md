@@ -143,7 +143,8 @@ npm start
 ## 9. SDK Integration Example (Local Package)
 
 ```powershell
-npm install ../../sdk
+# From another Express app alongside TracePilot (e.g. from examples/shop-api/ use ../../sdk)
+npm install ../TracePilot/sdk
 ```
 
 ```js
@@ -183,18 +184,22 @@ See [sdk/README.md](./sdk/README.md) and [examples/shop-api/README.md](./example
 
 ```powershell
 Set-Location "d:\2026\TracePilot\server"; npm test
+# Database-dependent integration tests (requires running server + MongoDB Atlas):
+Set-Location "d:\2026\TracePilot\server"; npm run test:integration
 Set-Location "d:\2026\TracePilot\sdk"; npm test
 Set-Location "d:\2026\TracePilot\client"; npm run build
 ```
 
-- **Server unit tests**: `8/8 PASS` (`calculatePercentile`, `parseTimeRange`, API key generation/hashing/rejection).
-- **SDK unit & reliability tests**: `4/4 PASS` (normalization & header omission, error redaction, unreachable collector resilience, `maxQueueSize` bounded queue drop).
-- **ShopAPI integration test (Atlas)**: `9/9 PASS` (requests, errors with secret redaction, Mongoose ops, DB isolation, control panel zero-secret exposure, cleanup).
-- **ShopAPI prod guard**: `PASS` (`NODE_ENV=production` returns `403` on `/api/demo/*`, `200` on `/api/health`).
-- **Browser regression (`http://localhost:5173`)**: `PASS` across `1920`, `1280`, `768`, `390px` with `0` console errors, `0` failed requests, and `0` horizontal overflow.
-- **Frontend production build**: `PASS` (**main JavaScript chunk** reduced `981.01 kB` → `188.87 kB`, `80.7%` smaller main chunk only — total app size is split across lazy route & vendor chunks; zero >500 kB warnings).
+- **Server unit tests (`server/ npm test`)**: `10/10 PASS` (`calculatePercentile` incl. outliers, `parseTimeRange`, API key generation/hashing/rejection, strict 24-hex `isValidObjectId`).
+- **Live Atlas integration tests (`server/ npm run test:integration`)**: `7/7 PASS` (HTTP auth, security headers, CSRF, cross-account `403` isolation, API key revoke/reject, atomic non-consecutive & concurrent error dedup via `IngestedErrorEvent`, newest-120 `getServerHealth`, alert cooldown, Socket.IO room auth & immediate password-change disconnect, deployment comparison).
+- **SDK unit & reliability tests (`sdk/ npm test`)**: `9/9 PASS` (normalization, router-prefix preservation, header omission, error redaction, unreachable collector, `maxRetries: 0`, `errorCaptured: true`, `401` no-retry, duplicate Mongoose guard, `maxQueueSize` bounded queue drop).
+- **ShopAPI end-to-end integration (Atlas)**: `PASS` (`tracepilot_shop_example` DB isolation, control panel zero-secret exposure, `8` requests streamed live over Socket.IO, `6` Mongoose ops incl. `CastError` failure, `occurrences: 1` with `token=[REDACTED]`, `NODE_ENV=production` returns `403` on `/api/demo/error`, temporary data cleaned up).
+- **Authenticated browser regression (`http://localhost:5173`)**: `9/9 PASS` (register, EmptyWorkspace, accessible modal `Escape`/focus trap, project/alert/deployment CRUD + `ConfirmModal` delete, one-time API key secret + revoke, `30d` `RetentionBanner` show/clear, debounced search, logout + protected route redirect; `0` console errors, `0` unexpected failed requests).
+- **Frontend production build**: `PASS` (**main JavaScript chunk** `190.70 kB` / `58.90 kB` gzip; previously `981.01 kB` before code splitting — total app size is split across lazy route & vendor chunks; zero >500 kB warnings).
 - **Dependency audits (`npm audit`)**: `0` vulnerabilities in `server/`, `client/`, and `examples/shop-api/`; `0` dependencies in `sdk/`.
-- **Bounded local SDK overhead** (Node `v24.12.0`, 500 sequential localhost requests, stub collector — not a production-scale benchmark): baseline `0.456ms` avg (`0.703ms` P95) vs. with SDK `0.822ms` avg (`1.164ms` P95), `+0.366ms` avg overhead.
+- **CI workflow (`.github/workflows/ci.yml`)**: Created locally (runs `npm ci`, server unit tests, SDK unit tests, frontend build, ShopAPI syntax checks on Node `22`). **Not yet executed remotely on GitHub.**
+- **SDK package inspection (`npm pack --dry-run`)**: `PASS` (`3` files only: `README.md`, `index.js`, `package.json`; `5.3 kB` packed, `15.6 kB` unpacked).
+- **Bounded local SDK overhead** (Node `v24.12.0`, `win32 x64`, 300 sequential localhost requests, stub collector — not a production-scale benchmark): baseline `0.501ms` avg (`0.890ms` P95) vs. with SDK `0.853ms` avg (`1.385ms` P95), `+0.351ms` avg overhead.
 
 ---
 
@@ -214,6 +219,7 @@ Set-Location "d:\2026\TracePilot\client"; npm run build
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Architecture & Mermaid diagrams
 - [docs/API.md](./docs/API.md) — Complete REST & Socket.IO reference
 - [docs/DATABASE.md](./docs/DATABASE.md) — Collections, indexes & TTL retention
+- [docs/FOLDER_STRUCTURE.md](./docs/FOLDER_STRUCTURE.md) — Clean folder map, file purposes & beginner reading order
 - [docs/CODE_WALKTHROUGH.md](./docs/CODE_WALKTHROUGH.md) — File-by-file study guide
 - [docs/INTERVIEW.md](./docs/INTERVIEW.md) — Pitches + 52 Q&A
 - [docs/RESUME.md](./docs/RESUME.md) — Honest ATS resume & LinkedIn copy

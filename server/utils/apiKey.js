@@ -28,14 +28,14 @@ export function getKeyPrefix(rawKey) {
 }
 
 /**
- * Reusable API key verification helper prepared for the future Phase 4 monitoring SDK.
+ * Reusable API key verification helper used by /api/ingest/events.
  *
  * Security notes:
  * - Never logs the raw API key.
  * - Rejects revoked or malformed keys immediately.
  * - Uses crypto.timingSafeEqual to compare SHA-256 digests safely.
  *
- * @param {string} rawKey - Raw key sent by an Express app header (future Phase 4)
+ * @param {string} rawKey - Raw key sent by an Express app header
  * @returns {Promise<{ apiKey: object, projectId: object } | null>}
  */
 export async function verifyApiKey(rawKey) {

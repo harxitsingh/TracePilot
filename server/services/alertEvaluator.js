@@ -2,7 +2,7 @@ import AlertRule from '../models/AlertRule.js';
 import AlertHistory from '../models/AlertHistory.js';
 import RequestEvent from '../models/RequestEvent.js';
 import ServerMetric from '../models/ServerMetric.js';
-import { calculatePercentile } from '../controllers/monitoringController.js';
+import { calculatePercentile } from '../utils/analytics.js';
 import { emitToProject } from './socket.js';
 
 /**
@@ -117,18 +117,26 @@ export async function evaluateSingleRule(rule) {
   return entry;
 }
 
+let isEvaluating = false;
+
 export async function runAlertEvaluationPass() {
-  const rules = await AlertRule.find({ enabled: true });
-  const fired = [];
-  for (const rule of rules) {
-    try {
-      const entry = await evaluateSingleRule(rule);
-      if (entry) fired.push(entry);
-    } catch (err) {
-      console.error(`Alert evaluation failed for rule ${rule._id}:`, err.message);
+  if (isEvaluating) return [];
+  isEvaluating = true;
+  try {
+    const rules = await AlertRule.find({ enabled: true });
+    const fired = [];
+    for (const rule of rules) {
+      try {
+        const entry = await evaluateSingleRule(rule);
+        if (entry) fired.push(entry);
+      } catch (err) {
+        console.error(`Alert evaluation failed for rule ${rule._id}:`, err.message);
+      }
     }
+    return fired;
+  } finally {
+    isEvaluating = false;
   }
-  return fired;
 }
 
 let timerId = null;

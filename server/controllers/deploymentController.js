@@ -1,7 +1,7 @@
 import Deployment from '../models/Deployment.js';
 import RequestEvent from '../models/RequestEvent.js';
 import { findOwnedProject, isValidObjectId } from './projectController.js';
-import { calculatePercentile } from './monitoringController.js';
+import { calculatePercentile } from '../utils/analytics.js';
 
 async function computeWindowStats(projectId, start, end) {
   const [agg] = await RequestEvent.aggregate([
@@ -65,12 +65,17 @@ export async function createDeployment(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid deployment timestamp.' });
     }
 
+    const description =
+      typeof req.body.description === 'string' ? req.body.description.trim().slice(0, 300) : '';
+    const commitHash =
+      typeof req.body.commitHash === 'string' ? req.body.commitHash.trim().slice(0, 64) : '';
+
     const doc = await Deployment.create({
       projectId: project._id,
       version: version.slice(0, 40),
       deployedAt,
-      description: String(req.body.description || '').trim().slice(0, 300),
-      commitHash: String(req.body.commitHash || '').trim().slice(0, 64),
+      description,
+      commitHash,
       windowMinutes: Math.min(1440, Math.max(5, Number(req.body.windowMinutes) || 60)),
     });
 

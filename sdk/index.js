@@ -34,12 +34,22 @@ function sanitizeText(value, maxLen = 500) {
 
 // Convert dynamic IDs in URL paths into placeholders (:id / :uuid)
 function normalizePath(req) {
+  const raw = (req.originalUrl || req.url || '/').split('?')[0];
   if (req.route && req.route.path) {
     const base = req.baseUrl || '';
     const routePath = Array.isArray(req.route.path) ? req.route.path[0] : req.route.path;
+    // Express clears req.baseUrl when an error exits a mounted Router into app-level middleware.
+    // Reconstruct the mount prefix from originalUrl segment count so /api/products/:id stays intact.
+    if (!base && routePath !== '/' && raw !== routePath) {
+      const routeSegments = routePath.split('/').filter(Boolean);
+      const rawSegments = raw.split('/').filter(Boolean);
+      if (rawSegments.length > routeSegments.length) {
+        const prefix = `/${rawSegments.slice(0, rawSegments.length - routeSegments.length).join('/')}`;
+        return `${prefix}${routePath}`.slice(0, 200);
+      }
+    }
     return `${base}${routePath}`.slice(0, 200) || '/';
   }
-  const raw = (req.originalUrl || req.url || '/').split('?')[0];
   return raw
     .replace(/[a-f0-9]{24}/gi, ':id')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':uuid')
@@ -52,14 +62,32 @@ function createTracePilot(options = {}) {
   const endpoint = (options.endpoint || 'http://localhost:5000/api/ingest/events').replace(/\/$/, '');
   const environment = options.environment || process.env.NODE_ENV || 'development';
   const version = options.version || '';
-  const batchSize = Math.max(1, Math.min(100, Number(options.batchSize) || 25));
-  const flushIntervalMs = Math.max(500, Number(options.flushIntervalMs) || 3000);
-  const maxQueueSize = Math.max(batchSize, Number(options.maxQueueSize) || 500);
-  const timeoutMs = Math.max(500, Number(options.timeoutMs) || 4000);
-  const maxRetries = Math.max(0, Math.min(3, Number(options.maxRetries) || 2));
+  const batchSize =
+    options.batchSize !== undefined && Number.isFinite(Number(options.batchSize))
+      ? Math.max(1, Math.min(100, Math.round(Number(options.batchSize))))
+      : 25;
+  const flushIntervalMs =
+    options.flushIntervalMs !== undefined && Number.isFinite(Number(options.flushIntervalMs))
+      ? Math.max(500, Number(options.flushIntervalMs))
+      : 3000;
+  const maxQueueSize =
+    options.maxQueueSize !== undefined && Number.isFinite(Number(options.maxQueueSize))
+      ? Math.max(batchSize, Math.round(Number(options.maxQueueSize)))
+      : Math.max(batchSize, 500);
+  const timeoutMs =
+    options.timeoutMs !== undefined && Number.isFinite(Number(options.timeoutMs))
+      ? Math.max(200, Number(options.timeoutMs))
+      : 4000;
+  const maxRetries =
+    options.maxRetries !== undefined && Number.isFinite(Number(options.maxRetries))
+      ? Math.max(0, Math.min(3, Math.round(Number(options.maxRetries))))
+      : 2;
   const captureStack = Boolean(options.captureStack); // Off by default; opt-in
   const captureHealth = options.captureHealth !== false;
-  const healthIntervalMs = Math.max(5000, Number(options.healthIntervalMs) || 30000);
+  const healthIntervalMs =
+    options.healthIntervalMs !== undefined && Number.isFinite(Number(options.healthIntervalMs))
+      ? Math.max(5000, Number(options.healthIntervalMs))
+      : 30000;
   const ignoreRoutes = Array.isArray(options.ignoreRoutes)
     ? options.ignoreRoutes
     : ['/favicon.ico'];
@@ -230,6 +258,7 @@ function createTracePilot(options = {}) {
                 errorType: capturedErr.errorType,
                 errorMessage: capturedErr.message,
                 stackTrace: capturedErr.stackTrace,
+                errorCaptured: true,
               }
             : {}),
         });
@@ -239,6 +268,9 @@ function createTracePilot(options = {}) {
     };
 
     res.on('finish', record);
+    res.on('close', () => {
+      if (!res.writableEnded) record();
+    });
     requestContext.run({ requestId }, () => next());
   }
 
@@ -273,8 +305,12 @@ function createTracePilot(options = {}) {
   // --- Explicit Mongoose Operation Monitoring Plugin ---
   // Captures ONLY modelName, operation, durationMs, success, requestId, timestamp.
   // Never captures documents, query values, credentials, or connection strings.
+  const monitoredMongooseInstances = new WeakSet();
+
   middleware.monitorMongoose = function monitorMongoose(mongooseInstance) {
     if (!mongooseInstance || typeof mongooseInstance.plugin !== 'function') return;
+    if (monitoredMongooseInstances.has(mongooseInstance)) return;
+    monitoredMongooseInstances.add(mongooseInstance);
 
     const ops = [
       'find',

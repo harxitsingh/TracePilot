@@ -3,42 +3,9 @@ import ErrorLog from '../models/ErrorLog.js';
 import ServerMetric from '../models/ServerMetric.js';
 import DbMetric from '../models/DbMetric.js';
 import { findOwnedProject, isValidObjectId } from './projectController.js';
+import { parseTimeRange, calculatePercentile } from '../utils/analytics.js';
 
-const RETENTION_DAYS = 7;
-
-// Convert time-range query param into start Date, bucket size, and retention flag
-export function parseTimeRange(range = '24h') {
-  const now = Date.now();
-  const map = {
-    '1h': { ms: 60 * 60 * 1000, minutes: 60, format: '%H:%M', exceedsRetention: false },
-    '24h': { ms: 24 * 60 * 60 * 1000, minutes: 24 * 60, format: '%H:00', exceedsRetention: false },
-    '7d': { ms: 7 * 24 * 60 * 60 * 1000, minutes: 7 * 24 * 60, format: '%m/%d', exceedsRetention: false },
-    '30d': { ms: 30 * 24 * 60 * 60 * 1000, minutes: 30 * 24 * 60, format: '%m/%d', exceedsRetention: true },
-  };
-  const cfg = map[range] || map['24h'];
-  return {
-    range: map[range] ? range : '24h',
-    since: new Date(now - cfg.ms),
-    until: new Date(now),
-    windowMinutes: cfg.minutes,
-    dateFormat: cfg.format,
-    exceedsRetention: cfg.exceedsRetention,
-    retentionDays: RETENTION_DAYS,
-  };
-}
-
-/**
- * Computes exact nearest-rank percentile on a sorted numeric array.
- * Easy to explain in interviews: sort ascending, pick index ceil(p/100 * n) - 1.
- */
-export function calculatePercentile(sortedValues, percentile) {
-  if (!sortedValues || sortedValues.length === 0) return 0;
-  const idx = Math.min(
-    sortedValues.length - 1,
-    Math.max(0, Math.ceil((percentile / 100) * sortedValues.length) - 1)
-  );
-  return Number(sortedValues[idx].toFixed(2));
-}
+export { parseTimeRange, calculatePercentile };
 
 /**
  * GET /api/projects/:id/overview?range=1h|24h|7d|30d
@@ -145,8 +112,8 @@ export async function getOverview(req, res, next) {
     }));
 
     const [recentErrors, recentRequests] = await Promise.all([
-      ErrorLog.find({ projectId: project._id }).sort({ lastSeen: -1 }).limit(4).lean(),
-      RequestEvent.find({ projectId: project._id }).sort({ timestamp: -1 }).limit(6).lean(),
+      ErrorLog.find({ projectId: project._id, lastSeen: { $gte: since } }).sort({ lastSeen: -1 }).limit(4).lean(),
+      RequestEvent.find({ projectId: project._id, timestamp: { $gte: since } }).sort({ timestamp: -1 }).limit(6).lean(),
     ]);
 
     return res.status(200).json({
@@ -485,7 +452,13 @@ export async function updateErrorStatus(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid error ID.' });
     }
 
-    const nextStatus = req.body.status === 'resolved' ? 'resolved' : 'unresolved';
+    if (req.body.status !== 'resolved' && req.body.status !== 'unresolved') {
+      return res.status(400).json({
+        success: false,
+        message: 'Status must be either "resolved" or "unresolved".',
+      });
+    }
+    const nextStatus = req.body.status;
     const updated = await ErrorLog.findOneAndUpdate(
       { _id: req.params.errorId, projectId: project._id },
       { $set: { status: nextStatus } },
@@ -518,10 +491,12 @@ export async function getServerHealth(req, res, next) {
     if (!project) return;
 
     const { since, exceedsRetention, retentionDays } = parseTimeRange(req.query.range || '1h');
-    const docs = await ServerMetric.find({ projectId: project._id, timestamp: { $gte: since } })
-      .sort({ timestamp: 1 })
+    // Fetch newest 120 snapshots descending, then reverse for chronological chart display
+    const newestDocs = await ServerMetric.find({ projectId: project._id, timestamp: { $gte: since } })
+      .sort({ timestamp: -1 })
       .limit(120)
       .lean();
+    const docs = newestDocs.reverse();
 
     const latest = docs[docs.length - 1] || null;
     const isOnline = latest ? Date.now() - new Date(latest.timestamp).getTime() < 2 * 60 * 1000 : false;
@@ -545,6 +520,7 @@ export async function getServerHealth(req, res, next) {
         : null,
       timeline: docs.map((d) => ({
         time: new Date(d.timestamp).toTimeString().slice(0, 5),
+        timestamp: d.timestamp,
         cpu: d.cpuPercent,
         memoryRssMb: d.memoryRssMb,
         heapUsedMb: d.heapUsedMb,

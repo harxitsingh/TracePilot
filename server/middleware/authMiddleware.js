@@ -34,7 +34,13 @@ export async function protect(req, res, next) {
       });
     }
 
-    // Invalidate tokens issued before the user's most recent password change
+    // Invalidate tokens issued before password change (tokenVersion handles sub-second changes reliably)
+    if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Password was recently changed. Please log in again.',
+      });
+    }
     if (user.passwordChangedAt) {
       const changedTimestampSeconds = Math.floor(user.passwordChangedAt.getTime() / 1000);
       if (decoded.iat < changedTimestampSeconds) {

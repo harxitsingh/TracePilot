@@ -13,6 +13,7 @@ import {
   deleteProjectApi,
   getApiErrorMessage,
 } from '../services/api';
+import { disconnectSocket } from '../services/socket';
 
 /**
  * AuthContext
@@ -284,6 +285,7 @@ export function AuthProvider({ children }) {
     try {
       await logoutUser();
     } finally {
+      disconnectSocket();
       setUser(null);
       setRealProjects([]);
       setSelectedProjectIdState('');
@@ -308,6 +310,7 @@ export function AuthProvider({ children }) {
       throw new Error('Password changes are disabled in Demo Mode.');
     }
     const data = await changeUserPassword({ currentPassword, newPassword });
+    disconnectSocket();
     setUser(null);
     setRealProjects([]);
     setSelectedProjectIdState('');

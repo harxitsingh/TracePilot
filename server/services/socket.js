@@ -1,5 +1,6 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Project from '../models/Project.js';
 import { AUTH_COOKIE_NAME } from '../middleware/authMiddleware.js';
@@ -53,6 +54,9 @@ export function initSocketIO(httpServer, clientUrl) {
         return next(new Error('User not found'));
       }
 
+      if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+        return next(new Error('Session invalidated by password change'));
+      }
       if (user.passwordChangedAt) {
         const changedSec = Math.floor(user.passwordChangedAt.getTime() / 1000);
         if (decoded.iat < changedSec) {
@@ -61,6 +65,8 @@ export function initSocketIO(httpServer, clientUrl) {
       }
 
       socket.user = user;
+      socket.data.userId = user._id.toString();
+      socket.data.tokenExp = decoded.exp || null;
       next();
     } catch {
       next(new Error('Invalid or expired session'));
@@ -68,10 +74,43 @@ export function initSocketIO(httpServer, clientUrl) {
   });
 
   ioInstance.on('connection', (socket) => {
+    const userRoom = `user:${socket.data.userId}`;
+    socket.join(userRoom);
+
+    // Proactively disconnect sockets when their JWT expires (avoid keeping dead auth sessions open)
+    let expiryTimer = null;
+    if (socket.data.tokenExp) {
+      const remainingMs = socket.data.tokenExp * 1000 - Date.now();
+      if (remainingMs <= 0) {
+        socket.disconnect(true);
+        return;
+      }
+      // Cap setTimeout delay below 32-bit signed max (~24.8 days)
+      const safeDelay = Math.min(remainingMs, 2147483000);
+      expiryTimer = setTimeout(() => {
+        socket.disconnect(true);
+      }, safeDelay);
+      if (typeof expiryTimer.unref === 'function') expiryTimer.unref();
+    }
+
+    socket.on('disconnect', () => {
+      if (expiryTimer) clearTimeout(expiryTimer);
+    });
+
     // Subscribe to a project's live room only after ownership verification
     socket.on('project:join', async (projectId, callback) => {
       try {
-        if (!projectId || typeof projectId !== 'string') {
+        if (socket.data.tokenExp && Date.now() / 1000 >= socket.data.tokenExp) {
+          if (typeof callback === 'function') callback({ ok: false, message: 'Session expired' });
+          socket.disconnect(true);
+          return;
+        }
+        if (
+          !projectId ||
+          typeof projectId !== 'string' ||
+          !/^[a-f0-9]{24}$/i.test(projectId) ||
+          !mongoose.Types.ObjectId.isValid(projectId)
+        ) {
           if (typeof callback === 'function') callback({ ok: false, message: 'Invalid project ID' });
           return;
         }
@@ -119,4 +158,13 @@ export function getIO() {
 export function emitToProject(projectId, eventName, payload) {
   if (!ioInstance || !projectId) return;
   ioInstance.to(`project:${projectId.toString()}`).emit(eventName, payload);
+}
+
+/**
+ * Immediately disconnects all active Socket.IO connections for a user
+ * (called after password change so invalidated sessions stop receiving live telemetry).
+ */
+export function disconnectUserSockets(userId) {
+  if (!ioInstance || !userId) return;
+  ioInstance.in(`user:${userId.toString()}`).disconnectSockets(true);
 }
