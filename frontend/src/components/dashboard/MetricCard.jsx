@@ -2,8 +2,8 @@ import React from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 
 /**
- * Reusable KPI metric card for Overview, Performance, Database, and Server Health pages.
- * `trendGood` tells the card whether an upward or downward change should appear green.
+ * Reusable KPI metric card supporting both Light and Dark themes.
+ * Uses tabular numbers and whitespace-nowrap values to keep grids crisp.
  */
 export default function MetricCard({
   title,
@@ -18,25 +18,25 @@ export default function MetricCard({
   const isPositiveChange = isNegative ? !trendGood : trendGood;
 
   const accentStyles = {
-    violet: 'bg-[#8B5CF6]/12 text-[#8B5CF6]',
-    cyan: 'bg-[#22D3EE]/12 text-[#22D3EE]',
-    green: 'bg-[#22C55E]/12 text-[#22C55E]',
-    red: 'bg-[#EF4444]/12 text-[#EF4444]',
-    amber: 'bg-[#F59E0B]/12 text-[#F59E0B]',
+    violet: 'bg-primary/10 text-primary-text border-primary/20',
+    cyan: 'bg-secondary/10 text-secondary-text border-secondary/20',
+    green: 'bg-success/10 text-success-text border-success/20',
+    red: 'bg-danger/10 text-danger-text border-danger/20',
+    amber: 'bg-warning/10 text-warning-text border-warning/20',
   };
 
   return (
-    <div className="card-interactive p-5">
+    <div className="card-interactive flex flex-col justify-between p-5">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-[#A1A1AA]">{title}</p>
-          <p className="mono-text mt-2 text-2xl font-semibold tracking-tight text-[#FAFAFA]">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium text-text-muted">{title}</p>
+          <p className="mono-text tabular-nums-metric mt-2 whitespace-nowrap text-xl font-semibold tracking-tight text-text sm:text-2xl">
             {value}
           </p>
         </div>
         {Icon && (
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#27272A] ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
               accentStyles[accent] || accentStyles.violet
             }`}
           >
@@ -45,25 +45,27 @@ export default function MetricCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        {delta && (
-          <span
-            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
-              isPositiveChange
-                ? 'bg-[#22C55E]/10 text-[#22C55E]'
-                : 'bg-[#EF4444]/10 text-[#EF4444]'
-            }`}
-          >
-            {isNegative ? (
-              <TrendingDown className="h-3 w-3" />
-            ) : (
-              <TrendingUp className="h-3 w-3" />
-            )}
-            <span className="mono-text">{delta}</span>
-          </span>
-        )}
-        {subtitle && <span className="text-xs text-[#71717A]">{subtitle}</span>}
-      </div>
+      {(delta || subtitle) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {delta && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                isPositiveChange
+                  ? 'bg-success/10 text-success-text'
+                  : 'bg-danger/10 text-danger-text'
+              }`}
+            >
+              {isNegative ? (
+                <TrendingDown className="h-3 w-3" />
+              ) : (
+                <TrendingUp className="h-3 w-3" />
+              )}
+              <span className="mono-text tabular-nums-metric">{delta}</span>
+            </span>
+          )}
+          {subtitle && <span className="text-xs text-text-subtle">{subtitle}</span>}
+        </div>
+      )}
     </div>
   );
 }

@@ -36,6 +36,17 @@ const AuthContext = createContext(null);
 const DEMO_FLAG_KEY = 'tracepilot_demo_mode';
 const DEMO_PROJECTS_KEY = 'tracepilot_demo_projects_shopapi';
 const SELECTED_PROJECT_KEY = 'tracepilot_selected_project_id';
+const TIME_RANGE_KEY = 'tracepilot_time_range';
+const VALID_RANGES = ['1h', '24h', '7d', '30d'];
+
+function readSavedTimeRange() {
+  try {
+    const saved = localStorage.getItem(TIME_RANGE_KEY);
+    return VALID_RANGES.includes(saved) ? saved : '24h';
+  } catch {
+    return '24h';
+  }
+}
 
 function readSavedProjectId() {
   try {
@@ -87,8 +98,17 @@ export function AuthProvider({ children }) {
   const [demoSelectedProjectId, setDemoSelectedProjectId] = useState(
     () => (initialProjects[0] ? initialProjects[0].id : 'shopapi')
   );
-  const [timeRange, setTimeRange] = useState('24h');
-  const [globalSearch, setGlobalSearch] = useState('');
+  const [timeRange, setTimeRangeState] = useState(readSavedTimeRange);
+
+  const setTimeRange = useCallback((nextRange) => {
+    if (!VALID_RANGES.includes(nextRange)) return;
+    setTimeRangeState(nextRange);
+    try {
+      localStorage.setItem(TIME_RANGE_KEY, nextRange);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
 
   // Persist demo projects locally only when exploring demo mode
   useEffect(() => {
@@ -290,7 +310,6 @@ export function AuthProvider({ children }) {
       setRealProjects([]);
       setSelectedProjectIdState('');
       writeSavedProjectId('');
-      setGlobalSearch('');
     }
   }
 
@@ -421,8 +440,6 @@ export function AuthProvider({ children }) {
     adjustProjectKeyCount,
     timeRange,
     setTimeRange,
-    globalSearch,
-    setGlobalSearch,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

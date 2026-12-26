@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Trash2, Bell, X, Loader2, History } from 'lucide-react';
+import { Plus, Pencil, Trash2, Bell, X, Loader2, History, RefreshCw } from 'lucide-react';
 import AccessibleModal from '../../components/modals/AccessibleModal';
 import ConfirmModal from '../../components/modals/ConfirmModal';
+import ErrorState from '../../components/common/ErrorState';
+import { TableSkeleton } from '../../components/common/Skeleton';
 import { initialAlerts } from '../../data/mockData';
 import {
   fetchProjectAlerts,
@@ -13,6 +15,7 @@ import {
   getApiErrorMessage,
 } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 const TYPE_META = {
   error_rate: { label: 'High Server Error Rate', unit: '%' },
@@ -33,6 +36,7 @@ const emptyForm = {
 
 export default function Alerts() {
   const { isDemo, activeProject } = useAuth();
+  const { showToast } = useToast();
   const [rules, setRules] = useState(() => (isDemo ? initialAlerts : []));
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -117,7 +121,13 @@ export default function Alerts() {
         enabled: true,
         lastTriggered: 'Never',
       };
-      setRules((prev) => (editingId ? prev.map((a) => (a.id === editingId ? entry : a)) : [entry, ...prev]));
+      setRules((prev) =>
+        editingId ? prev.map((a) => (a.id === editingId ? entry : a)) : [entry, ...prev]
+      );
+      showToast({
+        type: 'success',
+        message: editingId ? `Updated "${entry.name}".` : `Created "${entry.name}".`,
+      });
       setModalOpen(false);
       return;
     }
@@ -136,9 +146,11 @@ export default function Alerts() {
       if (editingId) {
         const res = await updateAlertApi(activeProject.id, editingId, payload);
         setRules((prev) => prev.map((r) => (r.id === editingId ? res.rule : r)));
+        showToast({ type: 'success', message: `Alert "${payload.name}" updated.` });
       } else {
         const res = await createAlertApi(activeProject.id, payload);
         setRules((prev) => [res.rule, ...prev]);
+        showToast({ type: 'success', message: `Alert "${payload.name}" created.` });
       }
       setModalOpen(false);
     } catch (err) {
@@ -150,12 +162,22 @@ export default function Alerts() {
 
   async function handleToggle(rule) {
     if (isDemo) {
-      setRules((prev) => prev.map((a) => (a.id === rule.id ? { ...a, enabled: !a.enabled } : a)));
+      setRules((prev) =>
+        prev.map((a) => (a.id === rule.id ? { ...a, enabled: !a.enabled } : a))
+      );
+      showToast({
+        type: 'info',
+        message: `"${rule.name}" ${rule.enabled ? 'paused' : 'enabled'}.`,
+      });
       return;
     }
     try {
       const res = await toggleAlertApi(activeProject.id, rule.id);
       setRules((prev) => prev.map((r) => (r.id === rule.id ? res.rule : r)));
+      showToast({
+        type: 'info',
+        message: `"${rule.name}" ${res.rule.enabled ? 'enabled' : 'disabled'}.`,
+      });
     } catch (err) {
       setApiError(getApiErrorMessage(err, 'Failed to toggle alert.'));
     }
@@ -165,6 +187,7 @@ export default function Alerts() {
     if (!deleteTarget) return;
     if (isDemo) {
       setRules((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+      showToast({ type: 'success', message: `Deleted "${deleteTarget.name}".` });
       setDeleteTarget(null);
       return;
     }
@@ -174,6 +197,7 @@ export default function Alerts() {
       await deleteAlertApi(activeProject.id, deleteTarget.id);
       setRules((prev) => prev.filter((r) => r.id !== deleteTarget.id));
       setHistory((prev) => prev.filter((h) => h.ruleId !== deleteTarget.id));
+      showToast({ type: 'success', message: `Alert "${deleteTarget.name}" deleted.` });
       setDeleteTarget(null);
     } catch (err) {
       setDeleteError(getApiErrorMessage(err, 'Failed to delete alert.'));
@@ -186,25 +210,36 @@ export default function Alerts() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">Alerts</h1>
-          <p className="mt-1 text-sm text-[#A1A1AA]">
-            Scheduled in-app alert rules with evaluation windows, minimum sample counts, and cooldowns.
+          <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">Alerts</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Scheduled in-app alert rules with evaluation windows, minimum sample counts, and
+            cooldowns.
           </p>
         </div>
-        <button type="button" onClick={openCreate} className="btn-primary">
-          <Plus className="h-4 w-4" /> Create Alert
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!isDemo && (
+            <button type="button" onClick={loadData} disabled={loading} className="btn-secondary">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          )}
+          <button type="button" onClick={openCreate} className="btn-primary">
+            <Plus className="h-4 w-4" /> Create Alert
+          </button>
+        </div>
       </div>
 
-      {apiError && <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#FCA5A5]">{apiError}</div>}
+      {apiError && <ErrorState message={apiError} onRetry={loadData} retrying={loading} />}
 
       {!isDemo && loading && rules.length === 0 ? (
-        <div className="card-surface flex items-center justify-center gap-2 py-12 text-sm text-[#A1A1AA]"><Loader2 className="h-4 w-4 animate-spin text-[#8B5CF6]" /> Loading alert rules...</div>
+        <TableSkeleton rows={4} cols={3} />
       ) : rules.length === 0 ? (
         <div className="card-surface p-10 text-center">
-          <Bell className="mx-auto h-8 w-8 text-[#71717A]" />
-          <h2 className="mt-3 text-sm font-semibold text-[#FAFAFA]">No alert rules yet</h2>
-          <p className="mt-1 text-xs text-[#A1A1AA]">Create a rule to receive in-app notifications when metrics cross your threshold.</p>
+          <Bell className="mx-auto h-8 w-8 text-text-subtle" />
+          <h2 className="mt-3 text-sm font-semibold text-text">No alert rules yet</h2>
+          <p className="mt-1 text-xs text-text-muted">
+            Create a rule to receive in-app notifications when metrics cross your threshold.
+          </p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -216,34 +251,87 @@ export default function Alerts() {
               <div key={rule.id} className="card-interactive flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`flex h-9 w-9 items-center justify-center rounded-lg border border-[#27272A] ${rule.enabled ? 'bg-[#8B5CF6]/15 text-[#8B5CF6]' : 'bg-[#1B1B1F] text-[#71717A]'}`}>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border ${
+                          rule.enabled
+                            ? 'bg-primary/15 text-primary-text'
+                            : 'bg-surface-hover text-text-subtle'
+                        }`}
+                      >
                         <Bell className="h-4 w-4" />
                       </div>
-                      <div>
-                        <h2 className="text-sm font-semibold text-[#FAFAFA]">{rule.name}</h2>
-                        <p className="mono-text text-[11px] text-[#71717A]">{isDemo ? rule.endpoint : `${rule.windowMinutes}m window · min ${rule.minSamples} samples`}</p>
+                      <div className="min-w-0">
+                        <h2 className="truncate text-sm font-semibold text-text">{rule.name}</h2>
+                        <p className="mono-text truncate text-[11px] text-text-subtle">
+                          {isDemo
+                            ? rule.endpoint
+                            : `${rule.windowMinutes}m window · min ${rule.minSamples} samples`}
+                        </p>
                       </div>
                     </div>
-                    <button type="button" role="switch" aria-checked={rule.enabled} onClick={() => handleToggle(rule)} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${rule.enabled ? 'bg-[#8B5CF6]' : 'bg-[#27272A]'}`}>
-                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${rule.enabled ? 'left-[18px]' : 'left-0.5'}`} />
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rule.enabled}
+                      aria-label={`Toggle alert rule ${rule.name}`}
+                      onClick={() => handleToggle(rule)}
+                      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                        rule.enabled ? 'bg-primary' : 'bg-border-strong'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                          rule.enabled ? 'left-[18px]' : 'left-0.5'
+                        }`}
+                      />
                     </button>
                   </div>
 
-                  <div className="mt-4 rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-xs">
-                    <span className="text-[#A1A1AA]">Trigger when </span>
-                    <span className="font-medium text-[#FAFAFA]">{label}</span>
-                    <span className="mono-text ml-1 font-semibold text-[#22D3EE]">&gt; {rule.threshold}{unit}</span>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-inset px-3 py-2 text-xs">
+                    <span>
+                      <span className="text-text-muted">Trigger when </span>
+                      <span className="font-medium text-text">{label}</span>
+                    </span>
+                    <span className="mono-text font-semibold text-secondary-text">
+                      &gt; {rule.threshold}
+                      {unit}
+                    </span>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#27272A] pt-3 text-xs text-[#71717A]">
-                  <span>
-                    {isDemo ? `Last: ${rule.lastTriggered}` : `Cooldown: ${rule.cooldownMinutes}m · Last: ${rule.lastTriggeredAt ? new Date(rule.lastTriggeredAt).toLocaleString() : 'Never'}`}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-text-subtle">
+                  <span className="truncate">
+                    {isDemo
+                      ? `Last: ${rule.lastTriggered}`
+                      : `Cooldown: ${rule.cooldownMinutes}m · Last: ${
+                          rule.lastTriggeredAt
+                            ? new Date(rule.lastTriggeredAt).toLocaleString()
+                            : 'Never'
+                        }`}
                   </span>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => openEdit(rule)} className="rounded-md p-1.5 text-[#A1A1AA] hover:bg-[#1B1B1F] hover:text-[#FAFAFA]" title="Edit" aria-label={`Edit alert ${rule.name}`}><Pencil className="h-3.5 w-3.5" /></button>
-                    <button type="button" onClick={() => { setDeleteError(''); setDeleteTarget(rule); }} className="rounded-md p-1.5 text-[#A1A1AA] hover:bg-[#EF4444]/10 hover:text-[#EF4444]" title="Delete" aria-label={`Delete alert ${rule.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(rule)}
+                      className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+                      title="Edit"
+                      aria-label={`Edit alert ${rule.name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError('');
+                        setDeleteTarget(rule);
+                      }}
+                      className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-danger/10 hover:text-danger-text"
+                      title="Delete"
+                      aria-label={`Delete alert ${rule.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -255,21 +343,28 @@ export default function Alerts() {
       {/* Triggered Alert History (Real users) */}
       {!isDemo && (
         <div className="card-surface overflow-hidden">
-          <div className="flex items-center gap-2 border-b border-[#27272A] px-5 py-4">
-            <History className="h-4 w-4 text-[#8B5CF6]" />
-            <h2 className="text-sm font-semibold text-[#FAFAFA]">Triggered Alert History</h2>
+          <div className="flex items-center gap-2 border-b border-border px-5 py-4">
+            <History className="h-4 w-4 text-primary-text" />
+            <h2 className="text-sm font-semibold text-text">Triggered Alert History</h2>
           </div>
           {history.length === 0 ? (
-            <p className="px-5 py-8 text-center text-xs text-[#71717A]">No alerts have triggered for this project.</p>
+            <p className="px-5 py-8 text-center text-xs text-text-subtle">
+              No alerts have triggered for this project.
+            </p>
           ) : (
-            <div className="divide-y divide-[#27272A]">
+            <div className="divide-y divide-border">
               {history.map((h) => (
-                <div key={h.id} className="flex items-center justify-between gap-4 px-5 py-3 text-xs">
-                  <div>
-                    <p className="font-medium text-[#FAFAFA]">{h.ruleName}</p>
-                    <p className="text-[#A1A1AA]">{h.message}</p>
+                <div
+                  key={h.id}
+                  className="flex flex-col justify-between gap-2 px-5 py-3 text-xs sm:flex-row sm:items-center sm:gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-text">{h.ruleName}</p>
+                    <p className="text-text-muted">{h.message}</p>
                   </div>
-                  <span className="mono-text shrink-0 text-[11px] text-[#71717A]">{new Date(h.triggeredAt).toLocaleString()}</span>
+                  <span className="mono-text shrink-0 text-[11px] text-text-subtle">
+                    {new Date(h.triggeredAt).toLocaleString()}
+                  </span>
                 </div>
               ))}
             </div>
@@ -285,35 +380,133 @@ export default function Alerts() {
         closeOnEscape={!saving}
       >
         <div className="flex items-center justify-between">
-          <h2 id="alert-modal-title" className="text-base font-semibold text-[#FAFAFA]">{editingId ? 'Edit Alert Rule' : 'Create Alert Rule'}</h2>
-          <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="text-[#71717A] hover:text-[#FAFAFA]" aria-label="Close modal"><X className="h-4 w-4" /></button>
+          <h2 id="alert-modal-title" className="text-base font-semibold text-text">
+            {editingId ? 'Edit Alert Rule' : 'Create Alert Rule'}
+          </h2>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => setModalOpen(false)}
+            className="rounded p-1 text-text-subtle hover:bg-surface-hover hover:text-text"
+            aria-label="Close modal"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <form onSubmit={handleSave} className="mt-5 space-y-4">
-          {formError && <div role="alert" className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">{formError}</div>}
+        <form onSubmit={handleSave} className="mt-5 space-y-4" noValidate>
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+            >
+              {formError}
+            </div>
+          )}
           <div>
-            <label htmlFor="alert-name" className="label-text">Alert Name</label>
-            <input id="alert-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. High Error Rate" className="input-field" required />
+            <label htmlFor="alert-name" className="label-text">
+              Alert Name
+            </label>
+            <input
+              id="alert-name"
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. High Error Rate"
+              className="input-field"
+              required
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="alert-type" className="label-text">Alert Type</label>
-              <select id="alert-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="input-field">
-                {Object.entries(TYPE_META).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
+              <label htmlFor="alert-type" className="label-text">
+                Alert Type
+              </label>
+              <select
+                id="alert-type"
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}
+                className="input-field"
+              >
+                {Object.entries(TYPE_META).map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {m.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label htmlFor="alert-threshold" className="label-text">Threshold ({TYPE_META[form.type]?.unit})</label>
-              <input id="alert-threshold" type="number" step="any" min="0" value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} className="input-field" required />
+              <label htmlFor="alert-threshold" className="label-text">
+                Threshold ({TYPE_META[form.type]?.unit})
+              </label>
+              <input
+                id="alert-threshold"
+                type="number"
+                step="any"
+                min="0"
+                value={form.threshold}
+                onChange={(e) => setForm({ ...form, threshold: e.target.value })}
+                className="input-field"
+                required
+              />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <div><label htmlFor="alert-window" className="label-text">Window (m)</label><input id="alert-window" type="number" min="1" max="60" value={form.windowMinutes} onChange={(e) => setForm({ ...form, windowMinutes: e.target.value })} className="input-field" /></div>
-            <div><label htmlFor="alert-samples" className="label-text">Min Samples</label><input id="alert-samples" type="number" min="1" max="1000" value={form.minSamples} onChange={(e) => setForm({ ...form, minSamples: e.target.value })} className="input-field" /></div>
-            <div><label htmlFor="alert-cooldown" className="label-text">Cooldown (m)</label><input id="alert-cooldown" type="number" min="1" max="1440" value={form.cooldownMinutes} onChange={(e) => setForm({ ...form, cooldownMinutes: e.target.value })} className="input-field" /></div>
+            <div>
+              <label htmlFor="alert-window" className="label-text">
+                Window (m)
+              </label>
+              <input
+                id="alert-window"
+                type="number"
+                min="1"
+                max="60"
+                value={form.windowMinutes}
+                onChange={(e) => setForm({ ...form, windowMinutes: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="alert-samples" className="label-text">
+                Min Samples
+              </label>
+              <input
+                id="alert-samples"
+                type="number"
+                min="1"
+                max="1000"
+                value={form.minSamples}
+                onChange={(e) => setForm({ ...form, minSamples: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="alert-cooldown" className="label-text">
+                Cooldown (m)
+              </label>
+              <input
+                id="alert-cooldown"
+                type="number"
+                min="1"
+                max="1440"
+                value={form.cooldownMinutes}
+                onChange={(e) => setForm({ ...form, cooldownMinutes: e.target.value })}
+                className="input-field"
+              />
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary">{saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{editingId ? 'Save Changes' : 'Create Alert'}</button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setModalOpen(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary">
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {editingId ? 'Save Changes' : 'Create Alert'}
+            </button>
           </div>
         </form>
       </AccessibleModal>
@@ -324,7 +517,7 @@ export default function Alerts() {
         description={
           deleteTarget ? (
             <>
-              Deleting <span className="font-medium text-[#FAFAFA]">{deleteTarget.name}</span>{' '}
+              Deleting <span className="font-medium text-text">{deleteTarget.name}</span>{' '}
               {isDemo
                 ? 'will remove it from your local demo alerts.'
                 : 'will permanently remove the rule and its triggered alert history.'}

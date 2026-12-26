@@ -1,9 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight, Loader2, Check } from 'lucide-react';
 import Logo from '../../components/common/Logo';
+import ThemeToggleButton from '../../components/common/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 import { getApiErrorMessage } from '../../services/api';
+
+function evaluatePasswordStrength(pw) {
+  if (!pw) return { score: 0, label: '', colorClass: 'bg-border' };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
+
+  if (score <= 1) return { score: 1, label: 'Weak — use 8+ chars with letters & numbers', colorClass: 'bg-danger' };
+  if (score <= 2) return { score: 2, label: 'Fair — add uppercase or symbols', colorClass: 'bg-warning' };
+  if (score === 3) return { score: 3, label: 'Good password strength', colorClass: 'bg-secondary' };
+  return { score: 4, label: 'Strong password', colorClass: 'bg-success' };
+}
 
 export default function Register() {
   const [name, setName] = useState('');
@@ -17,8 +32,10 @@ export default function Register() {
   const { register, loginAsDemo } = useAuth();
   const navigate = useNavigate();
 
+  const strength = useMemo(() => evaluatePasswordStrength(password), [password]);
+
   function validateForm() {
-    if (name.trim().length < 2) return 'Please enter your full name.';
+    if (name.trim().length < 2) return 'Please enter your full name (at least 2 characters).';
     if (!email.includes('@') || !email.includes('.')) return 'Please enter a valid email address.';
     if (password.length < 8) return 'Password must be at least 8 characters.';
     if (password !== confirmPassword) return 'Passwords do not match.';
@@ -37,7 +54,7 @@ export default function Register() {
     setLoading(true);
     try {
       await register({ name: name.trim(), email: email.trim(), password });
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not create account. Please try again.'));
     } finally {
@@ -51,62 +68,69 @@ export default function Register() {
   }
 
   return (
-    <div className="grid min-h-screen bg-[#09090B] lg:grid-cols-2">
+    <div className="grid min-h-screen bg-bg text-text lg:grid-cols-2">
       {/* Left Split Panel */}
-      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[#27272A] bg-[#0D0D10] p-10 lg:flex">
-        <div className="hero-grid pointer-events-none absolute inset-0 opacity-60" />
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-bg-subtle p-10 lg:flex">
+        <div className="hero-grid pointer-events-none absolute inset-0 opacity-70" />
         <div className="relative">
-          <Link to="/">
+          <Link to="/" className="inline-flex rounded-md">
             <Logo size={28} />
           </Link>
         </div>
 
         <div className="relative max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-[#FAFAFA]">
-            Built for backend clarity and faster debugging.
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-text">
+            Built for backend clarity and faster root-cause debugging.
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#A1A1AA]">
-            Create a TracePilot account secured by Express.js, MongoDB, bcryptjs, and HTTP-only
-            JWT cookies.
+          <p className="mt-3 text-sm leading-relaxed text-text-muted">
+            Create a TracePilot workspace backed by Express.js, MongoDB Atlas, bcryptjs, and
+            HTTP-only JWT session cookies.
           </p>
-          <ul className="mt-6 space-y-3 text-sm text-[#D4D4D8]">
+          <ul className="mt-6 space-y-3 text-sm text-text">
             {[
               'Passwords hashed with bcryptjs before saving',
               'Sessions stored in HTTP-only cookies (no localStorage JWT)',
-              'Isolated Demo Mode available anytime to explore sample data',
+              'SHA-256-only API key storage with instant revocation',
+              'Isolated Demo Mode available anytime to explore ShopAPI',
             ].map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#22C55E]/15 text-[#22C55E]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success-text">
                   <Check className="h-3 w-3" />
                 </span>
-                {item}
+                <span className="text-text-muted">{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative text-xs text-[#71717A]">
+        <p className="relative text-xs text-text-subtle">
           Real-time analytics, error tracking, alerts, and local SDK included.
         </p>
       </div>
 
       {/* Right Form */}
-      <div className="flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md animate-fade-up">
-          <div className="mb-8 lg:hidden">
-            <Link to="/">
-              <Logo size={26} />
-            </Link>
+      <div className="relative flex flex-col justify-between p-6 sm:p-10">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="lg:hidden">
+            <Logo size={26} />
+          </Link>
+          <div className="ml-auto">
+            <ThemeToggleButton />
           </div>
+        </div>
 
-          <h1 className="text-2xl font-semibold tracking-tight text-[#FAFAFA]">Create account</h1>
-          <p className="mt-1.5 text-sm text-[#A1A1AA]">
-            Create your TracePilot account to monitor your Node.js and Express.js applications.
+        <div className="mx-auto my-auto w-full max-w-md py-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-text">Create account</h1>
+          <p className="mt-1.5 text-sm text-text-muted">
+            Set up your TracePilot account to monitor your Node.js and Express.js services.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {error && (
-              <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
+              <div
+                role="alert"
+                className="rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-xs text-danger-text"
+              >
                 {error}
               </div>
             )}
@@ -120,8 +144,10 @@ export default function Register() {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Harshit Singh"
+                placeholder="Your full name"
                 className="input-field"
+                autoComplete="name"
+                required
               />
             </div>
 
@@ -136,6 +162,8 @@ export default function Register() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 className="input-field"
+                autoComplete="email"
+                required
               />
             </div>
 
@@ -151,16 +179,33 @@ export default function Register() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
                   className="input-field pr-10"
+                  autoComplete="new-password"
+                  required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#71717A] hover:text-[#FAFAFA]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-subtle transition-colors hover:text-text"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {password && (
+                <div className="mt-2 space-y-1">
+                  <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+                    {[1, 2, 3, 4].map((step) => (
+                      <span
+                        key={step}
+                        className={`h-1 rounded-full ${
+                          strength.score >= step ? strength.colorClass : 'bg-border'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-text-subtle">{strength.label}</p>
+                </div>
+              )}
             </div>
 
             <div>
@@ -174,12 +219,17 @@ export default function Register() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your password"
                 className="input-field"
+                autoComplete="new-password"
+                required
               />
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
               {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Creating account...
+                </>
               ) : (
                 <>
                   Create Account
@@ -198,12 +248,16 @@ export default function Register() {
             Skip &amp; Try Demo Workspace
           </button>
 
-          <p className="mt-6 text-center text-xs text-[#A1A1AA]">
+          <p className="mt-6 text-center text-xs text-text-muted">
             Already have an account?{' '}
-            <Link to="/login" className="font-medium text-[#8B5CF6] hover:text-[#A78BFA]">
+            <Link to="/login" className="font-medium text-primary-text hover:underline">
               Sign in
             </Link>
           </p>
+        </div>
+
+        <div className="text-center text-[11px] text-text-subtle lg:text-left">
+          Requires Node.js backend running for account creation
         </div>
       </div>
     </div>

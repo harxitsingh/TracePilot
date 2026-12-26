@@ -32,11 +32,12 @@
 
 ## 3. Core Features
 
-- **Real-time Monitoring**: Live incoming request stream over authenticated Socket.IO project rooms.
+- **Real-time Monitoring**: Live incoming request stream over authenticated Socket.IO project rooms with accessible Request Details drawer and client-side CSV export.
 - **Analytics & Percentiles**: MongoDB aggregation pipelines for total requests, RPM, error/success rate, and exact nearest-rank **P95 / P99** latency.
-- **Error Tracking**: Auto-grouped HTTP `5xx` + `monitor.captureError` with deterministic SHA-256 fingerprinting and regex secret redaction (stack traces opt-in).
-- **Process Health & DB Monitoring**: Native Node.js CPU/RSS/heap/event-loop metrics + metadata-only `monitor.monitorMongoose(mongoose)` plugin linked via `AsyncLocalStorage`.
-- **Alerts & Deployments**: Scheduled alert rules (`windowMinutes`, `minSamples`, `cooldownMinutes`) + equal-window before/after deployment comparisons with explicit non-causation notes.
+- **Error Tracking**: Auto-grouped HTTP `5xx` + `monitor.captureError` with deterministic SHA-256 fingerprinting, resolve/reopen workflow, and CSV export (stack traces opt-in).
+- **Process Health & DB Monitoring**: Native Node.js CPU/RSS/V8 heap/event-loop metrics + metadata-only `monitor.monitorMongoose(mongoose)` plugin linked via `AsyncLocalStorage`.
+- **Alerts & Deployments**: Scheduled alert rules (`windowMinutes`, `minSamples`, `cooldownMinutes`) + equal-window before/after deployment comparisons (with Recharts visualization and explicit non-causation notes).
+- **Dual-Theme SaaS UI & Navigation**: Tokenized Light, Dark, and System themes (`ThemeContext` + pre-paint initialization), `Ctrl+K` Command Palette for route/project/range/theme switching, `ErrorBoundary`, global toasts, and skeleton loaders.
 - **Isolated Demo Mode**: Client-side `ShopAPI` workspace (`/demo`) that never touches MongoDB or protected backend APIs.
 
 ---
@@ -195,7 +196,8 @@ Set-Location "d:\2026\TracePilot\frontend"; npm run build
 - **SDK unit & reliability tests (`sdk/ npm test`)**: `9/9 PASS` (normalization, router-prefix preservation, header omission, error redaction, unreachable collector, `maxRetries: 0`, `errorCaptured: true`, `401` no-retry, duplicate Mongoose guard, `maxQueueSize` bounded queue drop).
 - **ShopAPI end-to-end integration (Atlas)**: `PASS` (`tracepilot_shop_example` DB isolation, control panel zero-secret exposure, `8` requests streamed live over Socket.IO, `6` Mongoose ops incl. `CastError` failure, `occurrences: 1` with `token=[REDACTED]`, `NODE_ENV=production` returns `403` on `/api/demo/error`, temporary data cleaned up).
 - **Authenticated browser regression (`http://localhost:5173`)**: `9/9 PASS` (register, EmptyWorkspace, accessible modal `Escape`/focus trap, project/alert/deployment CRUD + `ConfirmModal` delete, one-time API key secret + revoke, `30d` `RetentionBanner` show/clear, debounced search, logout + protected route redirect; `0` console errors, `0` unexpected failed requests).
-- **Frontend production build**: `PASS` (**main JavaScript chunk** `190.70 kB` / `58.90 kB` gzip; previously `981.01 kB` before code splitting — total app size is split across lazy route & vendor chunks; zero >500 kB warnings).
+- **Frontend production build**: `PASS` (**main JavaScript chunk** `205.75 kB` / `63.81 kB` gzip; `charts` `446.12 kB` Recharts vendor chunk lazy-loaded away from initial `/` paint via `LandingPreviewCharts.jsx`; CSS `39.74 kB`; zero >500 kB Vite warnings).
+- **Frontend UI/UX Redesign Verification**: `PASS` (verified in **Light**, **Dark**, and **System** modes across `360px`, `390px`, `768px`, `1024px`, `1280px`, and `1920px` with zero horizontal overflow, `Ctrl+K` Command Palette, accessible dropdown/drawer `Escape` & focus traps, live Atlas CRUD/telemetry API alignment, and temporary test data cleanup). See [FRONTEND_REDESIGN_REPORT.md](./FRONTEND_REDESIGN_REPORT.md).
 - **Dependency audits (`npm audit`)**: `0` vulnerabilities in `backend/`, `frontend/`, and `examples/shop-api/`; `0` dependencies in `sdk/`.
 - **CI workflow (`.github/workflows/ci.yml`)**: Created locally (runs `npm ci`, server unit tests, SDK unit tests, frontend build, ShopAPI syntax checks on Node `22`). **Not yet executed remotely on GitHub.**
 - **SDK package inspection (`npm pack --dry-run`)**: `PASS` (`3` files only: `README.md`, `index.js`, `package.json`; `5.3 kB` packed, `15.6 kB` unpacked).

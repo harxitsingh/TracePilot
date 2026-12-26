@@ -1,14 +1,31 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Search, ArrowUpDown, Loader2 } from 'lucide-react';
-import DataTable, { MethodBadge } from '../../components/common/DataTable';
+import {
+  Search,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  X,
+  Download,
+  RefreshCw,
+} from 'lucide-react';
+import DataTable from '../../components/common/DataTable';
+import SemanticBadge, { MethodBadge } from '../../components/common/StatusBadge';
 import EmptyWorkspace from '../../components/common/EmptyWorkspace';
 import RetentionBanner from '../../components/common/RetentionBanner';
+import ErrorState from '../../components/common/ErrorState';
+import Tooltip from '../../components/common/Tooltip';
+import { TableSkeleton } from '../../components/common/Skeleton';
 import { initialEndpoints } from '../../data/mockData';
 import { fetchProjectEndpoints, getApiErrorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { downloadCsv } from '../../utils/exportCsv';
+
+const METHODS = ['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 export default function Endpoints() {
   const { isDemo, activeProject, timeRange } = useAuth();
+  const { showToast } = useToast();
   const [realEndpoints, setRealEndpoints] = useState([]);
   const [retentionMeta, setRetentionMeta] = useState({ exceeds: false, days: 7 });
   const [loading, setLoading] = useState(false);
@@ -59,52 +76,138 @@ export default function Endpoints() {
     return [...filtered].sort((a, b) => (a[sortBy] - b[sortBy]) * (sortDir === 'desc' ? -1 : 1));
   }, [source, search, methodFilter, sortBy, sortDir]);
 
+  function handleExportCsv() {
+    const ok = downloadCsv(
+      `tracepilot-endpoints-${activeProject?.name || 'workspace'}-${timeRange}.csv`,
+      [
+        { header: 'Method', key: 'method' },
+        { header: 'Endpoint', key: 'path' },
+        { header: 'Requests', key: 'requests' },
+        { header: 'Avg Latency (ms)', key: 'avgLatency' },
+        { header: 'P95 Latency (ms)', key: 'p95Latency' },
+        { header: 'Error Rate (%)', key: 'errorRate' },
+        { header: 'Health', key: 'status' },
+      ],
+      rows
+    );
+    if (ok) {
+      showToast({ type: 'success', message: `Exported ${rows.length} endpoint(s) to CSV.` });
+    }
+  }
+
   const columns = [
     { key: 'method', label: 'Method', render: (row) => <MethodBadge method={row.method} /> },
-    { key: 'path', label: 'Endpoint Path', render: (row) => <span className="mono-text font-medium text-[#FAFAFA]">{row.path}</span> },
-    { key: 'requests', label: `Requests (${timeRange})`, align: 'right', render: (row) => <span className="mono-text text-[#A1A1AA]">{row.requests.toLocaleString()}</span> },
+    {
+      key: 'path',
+      label: 'Endpoint Path',
+      render: (row) => (
+        <Tooltip content={row.path}>
+          <span className="mono-text block max-w-[260px] truncate font-medium text-text">
+            {row.path}
+          </span>
+        </Tooltip>
+      ),
+    },
+    {
+      key: 'requests',
+      label: `Requests (${timeRange})`,
+      align: 'right',
+      render: (row) => (
+        <span className="mono-text text-text-muted">{row.requests.toLocaleString()}</span>
+      ),
+    },
     {
       key: 'avgLatency',
       label: 'Avg Response',
       align: 'right',
       render: (row) => (
-        <span className={`mono-text font-medium ${row.avgLatency > 300 ? 'text-[#EF4444]' : row.avgLatency > 200 ? 'text-[#F59E0B]' : 'text-[#22C55E]'}`}>{row.avgLatency}ms</span>
+        <span
+          className={`mono-text font-medium ${
+            row.avgLatency > 300
+              ? 'text-danger-text'
+              : row.avgLatency > 200
+              ? 'text-warning-text'
+              : 'text-success-text'
+          }`}
+        >
+          {row.avgLatency}ms
+        </span>
       ),
     },
-    { key: 'p95Latency', label: 'P95', align: 'right', render: (row) => <span className="mono-text text-[#A1A1AA]">{row.p95Latency}ms</span> },
+    {
+      key: 'p95Latency',
+      label: 'P95',
+      align: 'right',
+      render: (row) => <span className="mono-text text-text-muted">{row.p95Latency}ms</span>,
+    },
     {
       key: 'errorRate',
       label: 'Error %',
       align: 'right',
-      render: (row) => <span className={`mono-text ${row.errorRate >= 3 ? 'text-[#EF4444]' : row.errorRate >= 2 ? 'text-[#F59E0B]' : 'text-[#A1A1AA]'}`}>{row.errorRate}%</span>,
+      render: (row) => (
+        <span
+          className={`mono-text ${
+            row.errorRate >= 3
+              ? 'text-danger-text'
+              : row.errorRate >= 2
+              ? 'text-warning-text'
+              : 'text-text-muted'
+          }`}
+        >
+          {row.errorRate}%
+        </span>
+      ),
     },
     {
       key: 'status',
       label: 'Health',
       align: 'right',
-      render: (row) => {
-        const badgeMap = {
-          healthy: 'border-[#22C55E]/25 bg-[#22C55E]/10 text-[#22C55E]',
-          warning: 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#F59E0B]',
-          critical: 'border-[#EF4444]/25 bg-[#EF4444]/10 text-[#EF4444]',
-        };
-        return <span className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-medium capitalize ${badgeMap[row.status]}`}>{row.status}</span>;
-      },
+      render: (row) => <SemanticBadge status={row.status} />,
     },
   ];
 
+  // Show retention banner even if 30d window yields 0 rows so users know why older data isn't shown
   if (!isDemo && !loading && !error && realEndpoints.length === 0) {
-    return <div className="py-6"><EmptyWorkspace hasProjects={true} projectName={activeProject?.name || ''} /></div>;
+    return (
+      <div className="space-y-4 py-4">
+        <RetentionBanner
+          exceedsRetention={retentionMeta.exceeds && timeRange === '30d'}
+          range={timeRange}
+          retentionDays={retentionMeta.days}
+        />
+        <EmptyWorkspace hasProjects={true} projectName={activeProject?.name || ''} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">Endpoints</h1>
-        <p className="mt-1 text-sm text-[#A1A1AA]">Grouped by HTTP method and normalized route pattern ({timeRange}).</p>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">Endpoints</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Grouped by HTTP method and normalized route pattern ({timeRange}).
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={rows.length === 0}
+            className="btn-secondary"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+          {!isDemo && (
+            <button type="button" onClick={load} disabled={loading} className="btn-secondary">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          )}
+        </div>
       </div>
 
-      {error && <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#FCA5A5]">{error}</div>}
+      {error && <ErrorState message={error} onRetry={load} retrying={loading} />}
       {!isDemo && (
         <RetentionBanner
           exceedsRetention={retentionMeta.exceeds && timeRange === '30d'}
@@ -116,33 +219,94 @@ export default function Endpoints() {
       <div className="card-surface flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]" />
-            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search endpoint path..." className="input-field pl-9" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-subtle" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search endpoint path..."
+              aria-label="Search endpoint path"
+              className="input-field pl-9 pr-8"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear endpoint search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-subtle hover:text-text"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          <div className="flex items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] p-1">
-            {['ALL', 'GET', 'POST', 'PUT', 'DELETE'].map((m) => (
-              <button key={m} type="button" onClick={() => setMethodFilter(m)} className={`mono-text rounded px-2.5 py-1 text-xs transition-colors ${methodFilter === m ? 'bg-[#8B5CF6] text-white' : 'text-[#A1A1AA] hover:text-[#FAFAFA]'}`}>{m}</button>
+
+          <div
+            role="group"
+            aria-label="Filter by HTTP method"
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-surface-inset p-1"
+          >
+            {METHODS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={methodFilter === m}
+                onClick={() => setMethodFilter(m)}
+                className={`mono-text rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                  methodFilter === m
+                    ? 'bg-primary text-white'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {m}
+              </button>
             ))}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#71717A]">Sort:</span>
-          {[['requests', 'Requests'], ['avgLatency', 'Avg Time'], ['errorRate', 'Error %'], ['p95Latency', 'P95']].map(([key, label]) => (
-            <button key={key} type="button" onClick={() => toggleSort(key)} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 transition-colors ${sortBy === key ? 'border-[#8B5CF6]/50 bg-[#8B5CF6]/15 text-[#FAFAFA]' : 'border-[#27272A] bg-[#09090B] text-[#A1A1AA] hover:text-[#FAFAFA]'}`}>
-              {label} <ArrowUpDown className="h-3 w-3" />
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Sort endpoints">
+          <span className="text-text-subtle">Sort:</span>
+          {[
+            ['requests', 'Requests'],
+            ['avgLatency', 'Avg Time'],
+            ['errorRate', 'Error %'],
+            ['p95Latency', 'P95'],
+          ].map(([key, label]) => {
+            const active = sortBy === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleSort(key)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium transition-colors ${
+                  active
+                    ? 'border-primary/50 bg-primary/15 text-text'
+                    : 'border-border bg-surface-inset text-text-muted hover:text-text'
+                }`}
+              >
+                {label}
+                {active ? (
+                  sortDir === 'asc' ? (
+                    <ArrowUp className="h-3 w-3 text-primary-text" />
+                  ) : (
+                    <ArrowDown className="h-3 w-3 text-primary-text" />
+                  )
+                ) : (
+                  <ArrowUpDown className="h-3 w-3" />
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="card-surface overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#A1A1AA]"><Loader2 className="h-4 w-4 animate-spin text-[#8B5CF6]" /> Loading endpoints...</div>
-        ) : (
+      {loading && realEndpoints.length === 0 ? (
+        <TableSkeleton rows={6} cols={7} />
+      ) : (
+        <div className="card-surface overflow-hidden">
           <DataTable columns={columns} rows={rows} />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

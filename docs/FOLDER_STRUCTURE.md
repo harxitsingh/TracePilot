@@ -29,63 +29,72 @@ TracePilot/
 │   ├── public/
 │   │   └── favicon.svg
 │   └── src/
-│       ├── main.jsx                    # React root entry point (BrowserRouter + AuthProvider)
-│       ├── App.jsx                     # Route table + React.lazy() code splitting
-│       ├── index.css                   # Tailwind layers, dark theme tokens, animations
-│       ├── assets/
-│       │   └── logo.svg                # Brand SVG asset
-│       ├── layouts/
-│       │   └── DashboardLayout.jsx     # Sidebar, topbar, project switcher, notifications, <Outlet />
-│       ├── components/
-│       │   ├── common/                 # Shared UI primitives used across pages
-│       │   │   ├── DataTable.jsx       # Reusable table + MethodBadge + StatusBadge
-│       │   │   ├── EmptyWorkspace.jsx  # Honest empty state for real users without data
-│       │   │   ├── Logo.jsx            # TracePilot brand mark component
-│       │   │   ├── ProtectedRoute.jsx  # Guards /dashboard/* (real auth OR Demo Mode)
-│       │   │   └── RetentionBanner.jsx # 7-day TTL notice when 30d range is selected
-│       │   ├── charts/
-│       │   │   └── Charts.jsx          # All Recharts wrappers + shared ChartTooltip
-│       │   ├── dashboard/
-│       │   │   └── MetricCard.jsx      # Reusable KPI stat card
-│       │   ├── modals/
-│       │   │   ├── AccessibleModal.jsx # Focus-trapped, Escape-dismissable portaled dialog
-│       │   │   └── ConfirmModal.jsx    # Reusable destructive-action confirmation modal
-│       │   └── navigation/
-│       │       ├── Navbar.jsx          # Public landing/docs top navigation bar
-│       │       └── Footer.jsx          # Public footer
-│       ├── pages/
-│       │   ├── public/
-│       │   │   ├── Home.jsx            # Landing page with interactive mock preview
-│       │   │   └── Documentation.jsx   # SDK & metrics documentation page
-│       │   ├── auth/
-│       │   │   ├── Login.jsx
-│       │   │   ├── Register.jsx
-│       │   │   ├── ForgotPassword.jsx  # Honest notice (SMTP not configured)
-│       │   │   └── ResetPassword.jsx   # Honest notice (SMTP not configured)
-│       │   └── dashboard/
-│       │       ├── Overview.jsx        # KPIs, charts, slowest endpoints, live stream
-│       │       ├── LiveRequests.jsx    # Real-time Socket.IO stream + details drawer
-│       │       ├── Endpoints.jsx       # Grouped endpoint stats, search, filter, sort
-│       │       ├── Performance.jsx     # P95/P99 tail latency & slow requests
-│       │       ├── Errors.jsx          # SHA-256 grouped errors + resolve/reopen
-│       │       ├── Database.jsx        # Mongoose metadata stats (no documents/values)
-│       │       ├── ServerHealth.jsx    # Process-level CPU/RSS/heap/event-loop charts
-│       │       ├── Deployments.jsx     # Equal-window before/after comparisons
-│       │       ├── Alerts.jsx          # Threshold alert rules + history
-│       │       ├── Projects.jsx        # Project CRUD & switching
-│       │       ├── ApiKeys.jsx         # Hashed API keys + one-time reveal + setup guide
-│       │       └── Settings.jsx        # Profile update, password change, notification preview
-│       ├── context/
-│       │   └── AuthContext.jsx         # Auth state + real projects vs isolated Demo Mode
-│       ├── hooks/
-│       │   └── useDebounce.js          # 280ms debouncer for API-backed search inputs
-│       ├── services/
-│       │   ├── api.js                  # Axios client (withCredentials: true) + endpoint helpers
-│       │   └── socket.js               # Authenticated Socket.IO client wrapper
-│       ├── utils/
-│       │   └── formatters.js           # Shared formatDate, formatDateTime, formatShortTime, formatUptime
-│       └── data/
-│           └── mockData.js             # ShopAPI sample data strictly for Demo Mode (/demo)
+│   │   ├── main.jsx                    # React root entry point (ErrorBoundary, ThemeProvider, ToastProvider, BrowserRouter, AuthProvider)
+│   │   ├── App.jsx                     # Route table + React.lazy() code splitting
+│   │   ├── index.css                   # Tailwind layers, Light/Dark CSS variables, animations
+│   │   ├── layouts/
+│   │   │   └── DashboardLayout.jsx     # Sidebar, topbar, project switcher, theme toggle, Ctrl+K, <Outlet />
+│   │   ├── components/
+│   │   │   ├── common/                 # Shared UI primitives used across pages
+│   │   │   │   ├── DataTable.jsx       # Theme-aware keyboard-accessible table wrapper
+│   │   │   │   ├── EmptyWorkspace.jsx  # Honest empty state for real users without data
+│   │   │   │   ├── ErrorBoundary.jsx   # Top-level React error recovery screen
+│   │   │   │   ├── ErrorState.jsx      # Reusable API error banner with Retry action
+│   │   │   │   ├── Logo.jsx            # Theme-aware SVG TracePilot brand mark
+│   │   │   │   ├── ProtectedRoute.jsx  # Guards /dashboard/* (real auth OR Demo Mode)
+│   │   │   │   ├── RetentionBanner.jsx # 7-day TTL notice when 30d range is selected
+│   │   │   │   ├── Skeleton.jsx        # Geometry-matched KPI, Chart, and Table skeletons
+│   │   │   │   ├── StatusBadge.jsx     # Shared MethodBadge, StatusBadge, and SemanticBadge
+│   │   │   │   ├── ThemeToggle.jsx     # Light/Dark quick button & Settings 3-way selector
+│   │   │   │   └── Tooltip.jsx         # Lightweight hover/focus accessible tooltip
+│   │   │   ├── charts/
+│   │   │   │   ├── Charts.jsx          # Theme-aware Recharts wrappers + ChartTooltip
+│   │   │   │   └── LandingPreviewCharts.jsx # Lazy-loaded Recharts wrapper for Landing /
+│   │   │   ├── dashboard/
+│   │   │   │   └── MetricCard.jsx      # Reusable KPI stat card (tabular numbers, nowrap)
+│   │   │   ├── modals/
+│   │   │   │   ├── AccessibleModal.jsx # Focus-trapped, scroll-locked, Escape-dismissable dialog
+│   │   │   │   ├── CommandPalette.jsx  # Ctrl+K / Cmd+K navigation, project, range & theme switcher
+│   │   │   │   └── ConfirmModal.jsx    # Reusable destructive-action confirmation modal
+│   │   │   └── navigation/
+│   │   │       ├── Navbar.jsx          # Public landing/docs navbar + theme toggle
+│   │   │       └── Footer.jsx          # Public footer
+│   │   ├── pages/
+│   │   │   ├── public/
+│   │   │   │   ├── Home.jsx            # Landing page with lazy preview charts & SVG sparklines
+│   │   │   │   └── Documentation.jsx   # SDK & metrics guide with TOC & metrics filter
+│   │   │   ├── auth/
+│   │   │   │   ├── Login.jsx           # Split login form + theme toggle + validation
+│   │   │   │   ├── Register.jsx        # Registration + live password strength meter
+│   │   │   │   ├── ForgotPassword.jsx  # Honest notice (SMTP not configured)
+│   │   │   │   └── ResetPassword.jsx   # Honest notice (SMTP not configured)
+│   │   │   └── dashboard/
+│   │   │       ├── Overview.jsx        # Unified 6 KPIs, P99 latency, charts & live stream
+│   │   │       ├── LiveRequests.jsx    # Socket.IO stream, CSV export, focus-trapped drawer
+│   │   │       ├── Endpoints.jsx       # Route stats, PATCH pill, directional sort & CSV export
+│   │   │       ├── Performance.jsx     # P95/P99 tail latency, reactive demo RPM & slow requests
+│   │   │       ├── Errors.jsx          # SHA-256 grouped errors, accurate counts & CSV export
+│   │   │       ├── Database.jsx        # Mongoose metadata stats, filter & CSV export
+│   │   │       ├── ServerHealth.jsx    # Process-level CPU/RSS/V8 heap/event-loop charts
+│   │   │       ├── Deployments.jsx     # Equal-window before/after comparisons + bar chart
+│   │   │       ├── Alerts.jsx          # Threshold alert rules + history
+│   │   │       ├── Projects.jsx        # Project CRUD & switching
+│   │   │       ├── ApiKeys.jsx         # Hashed API keys + one-time reveal + setup guide
+│   │   │       └── Settings.jsx        # Appearance selector, profile, password & preview toggles
+│   │   ├── context/
+│   │   │   ├── AuthContext.jsx         # Auth state + real projects vs isolated Demo Mode
+│   │   │   ├── ThemeContext.jsx        # Light / Dark / System state + chart color tokens
+│   │   │   └── ToastContext.jsx        # Global auto-dismiss aria-live notifications
+│   │   ├── hooks/
+│   │   │   └── useDebounce.js          # 280ms debouncer for API-backed search inputs
+│   │   ├── services/
+│   │   │   ├── api.js                  # Axios client (withCredentials: true) + endpoint helpers
+│   │   │   └── socket.js               # Authenticated Socket.IO client wrapper
+│   │   ├── utils/
+│   │   │   ├── exportCsv.js            # Formula-injection-safe client-side CSV exporter
+│   │   │   └── formatters.js           # Shared formatDate, formatDateTime, formatShortTime, formatUptime
+│   │   └── data/
+│   │       └── mockData.js             # ShopAPI sample data strictly for Demo Mode (/demo)
 │
 ├── backend/                             # Node.js + Express + Mongoose + Socket.IO backend (ESM)
 │   ├── .env.example

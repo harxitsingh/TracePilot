@@ -1,12 +1,12 @@
 import React from 'react';
 
 /**
- * Original minimal SVG logo mark for TracePilot.
- * Represents a live request trace pulse with a cyan telemetry node.
+ * Minimal vector logo mark for TracePilot supporting both Light and Dark themes.
+ * Represents an HTTP telemetry pulse with a secondary accent node.
  */
 export default function Logo({ size = 28, showWordmark = true, className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <span className={`inline-flex select-none items-center gap-2.5 ${className}`}>
       <svg
         width={size}
         height={size}
@@ -21,22 +21,21 @@ export default function Logo({ size = 28, showWordmark = true, className = '' })
           width="30"
           height="30"
           rx="7"
-          fill="#141417"
-          stroke="#27272A"
+          className="fill-surface stroke-border"
           strokeWidth="1.5"
         />
         <path
           d="M6 17H10.5L13 11L17 22L19.75 15L21.75 17H26"
-          stroke="#8B5CF6"
+          className="stroke-primary-text"
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="24" cy="9" r="2" fill="#22D3EE" />
+        <circle cx="24" cy="9" r="2.2" className="fill-secondary" />
       </svg>
       {showWordmark && (
-        <span className="text-[15px] font-semibold tracking-tight text-[#FAFAFA]">
-          Trace<span className="text-[#8B5CF6]">Pilot</span>
+        <span className="text-[15px] font-semibold tracking-tight text-text">
+          Trace<span className="text-primary-text">Pilot</span>
         </span>
       )}
     </span>

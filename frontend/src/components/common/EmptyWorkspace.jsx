@@ -23,9 +23,7 @@ export default function EmptyWorkspace({
 
   const resolvedTitle =
     title ||
-    (hasProjects
-      ? 'No monitoring data yet'
-      : `Welcome, ${user?.name || 'Developer'}`);
+    (hasProjects ? 'No monitoring data yet' : `Welcome, ${user?.name || 'Developer'}`);
 
   const resolvedDescription =
     description ||
@@ -35,24 +33,24 @@ export default function EmptyWorkspace({
 
   return (
     <div className="card-surface mx-auto max-w-2xl p-8 text-center animate-fade-in">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#27272A] bg-[#8B5CF6]/10 text-[#8B5CF6]">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary-text">
         {hasProjects ? <KeyRound className="h-6 w-6" /> : <FolderPlus className="h-6 w-6" />}
       </div>
 
-      <h2 className="mt-5 text-xl font-semibold text-[#FAFAFA]">{resolvedTitle}</h2>
-      <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[#A1A1AA]">
+      <h2 className="mt-5 text-xl font-semibold text-text">{resolvedTitle}</h2>
+      <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-text-muted">
         {resolvedDescription}
       </p>
 
       {hasProjects && projectName && (
-        <p className="mono-text mt-4 inline-block rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 text-xs text-[#A1A1AA]">
-          Active project: <span className="text-[#FAFAFA]">{projectName}</span>
+        <p className="mono-text mt-4 inline-block rounded-lg border border-border bg-surface-inset px-3 py-1.5 text-xs text-text-muted">
+          Active project: <span className="font-medium text-text">{projectName}</span>
         </p>
       )}
 
       {!hasProjects && user && (
-        <p className="mono-text mt-4 inline-block rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 text-xs text-[#A1A1AA]">
-          Signed in as <span className="text-[#FAFAFA]">{user.email}</span>
+        <p className="mono-text mt-4 inline-block rounded-lg border border-border bg-surface-inset px-3 py-1.5 text-xs text-text-muted">
+          Signed in as <span className="font-medium text-text">{user.email}</span>
         </p>
       )}
 
@@ -73,16 +71,16 @@ export default function EmptyWorkspace({
           onClick={handleExploreDemo}
           className="btn-secondary w-full sm:w-auto"
         >
-          <Play className="h-3.5 w-3.5 text-[#22D3EE]" />
+          <Play className="h-3.5 w-3.5 text-secondary-text" />
           Explore Demo Workspace
         </button>
       </div>
 
-      <div className="mx-auto mt-6 flex max-w-md items-start gap-2 rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 text-left text-xs text-[#71717A]">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22D3EE]" />
+      <div className="mx-auto mt-6 flex max-w-md items-start gap-2 rounded-lg border border-border bg-surface-inset px-3.5 py-2.5 text-left text-xs text-text-subtle">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary-text" />
         <span>
           Real projects never display fabricated monitoring statistics. Connect your Express app
-          using the local <code className="mono-text text-[#FAFAFA]">@tracepilot/express</code> SDK to stream live telemetry.
+          using the local <code className="mono-text text-text">@tracepilot/express</code> SDK to stream live telemetry.
         </span>
       </div>
     </div>

@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import AccessibleModal from '../../components/modals/AccessibleModal';
 import ConfirmModal from '../../components/modals/ConfirmModal';
+import ErrorState from '../../components/common/ErrorState';
+import { TableSkeleton } from '../../components/common/Skeleton';
 import {
   Plus,
   Copy,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { initialApiKeys } from '../../data/mockData';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   fetchProjectApiKeys,
   createApiKeyApi,
@@ -42,40 +45,34 @@ function generateDemoKey() {
 
 export default function ApiKeys() {
   const { isDemo, activeProject, projects, adjustProjectKeyCount } = useAuth();
+  const { showToast } = useToast();
 
-  // Demo mode stays strictly local
   const [demoKeys, setDemoKeys] = useState(initialApiKeys);
-
-  // Real API keys loaded from MongoDB for the currently selected project
   const [realKeys, setRealKeys] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
 
-  // Generate modal state
   const [createOpen, setCreateOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
-  // One-time secret reveal modal (never persisted to localStorage or logged)
-  const [secretModal, setSecretModal] = useState(null); // { name, secretKey, isRegenerated }
+  const [secretModal, setSecretModal] = useState(null);
   const [secretCopied, setSecretCopied] = useState(false);
 
-  // Revoke / Regenerate confirmation modals
   const [revokeTarget, setRevokeTarget] = useState(null);
   const [regenTarget, setRegenTarget] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState('');
 
-  const [banner, setBanner] = useState({ type: '', message: '' });
   const [snippetCopied, setSnippetCopied] = useState('');
+  const copyTimerRef = useRef(null);
 
-  function showBanner(type, message) {
-    setBanner({ type, message });
-    setTimeout(() => {
-      setBanner((prev) => (prev.message === message ? { type: '', message: '' } : prev));
-    }, 3500);
-  }
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const loadKeys = useCallback(async () => {
     if (isDemo || !activeProject?.id) {
@@ -100,7 +97,7 @@ export default function ApiKeys() {
     loadKeys();
   }, [loadKeys]);
 
-  // Clear one-time secret when switching projects or unmounting
+  // Clear one-time secret when switching projects
   useEffect(() => {
     setSecretModal(null);
     setSecretCopied(false);
@@ -113,7 +110,8 @@ export default function ApiKeys() {
       // Ignore clipboard failures in restricted contexts
     }
     setter(true);
-    setTimeout(() => setter(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setter(false), 1800);
   }
 
   async function handleGenerate(e) {
@@ -174,8 +172,8 @@ export default function ApiKeys() {
             : k
         )
       );
+      showToast({ type: 'success', message: `Demo key "${revokeTarget.name}" revoked.` });
       setRevokeTarget(null);
-      showBanner('success', `Demo key "${revokeTarget.name}" revoked.`);
       return;
     }
 
@@ -185,7 +183,7 @@ export default function ApiKeys() {
       const data = await revokeApiKeyApi(activeProject.id, revokeTarget.id);
       setRealKeys((prev) => prev.map((k) => (k.id === revokeTarget.id ? data.apiKey : k)));
       adjustProjectKeyCount(activeProject.id, -1);
-      showBanner('success', `API key "${revokeTarget.name}" has been revoked.`);
+      showToast({ type: 'success', message: `API key "${revokeTarget.name}" has been revoked.` });
       setRevokeTarget(null);
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to revoke API key.'));
@@ -235,7 +233,10 @@ export default function ApiKeys() {
         secretKey: data.secretKey,
         isRegenerated: true,
       });
-      showBanner('success', 'API key regenerated. Previous key is now revoked.');
+      showToast({
+        type: 'success',
+        message: 'API key regenerated. Previous key is now revoked.',
+      });
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to regenerate API key.'));
     } finally {
@@ -268,25 +269,22 @@ const monitor = tracepilot({
 
 app.use(monitor);`;
 
-  // Real user has zero projects yet
   if (!isDemo && projects.length === 0) {
     return (
       <div className="space-y-6 animate-fade-in">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">
-            API Keys
-          </h1>
-          <p className="mt-1 text-sm text-[#A1A1AA]">
+          <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">API Keys</h1>
+          <p className="mt-1 text-sm text-text-muted">
             Generate cryptographically secure keys tied to your TracePilot projects.
           </p>
         </div>
 
         <div className="card-surface mx-auto max-w-xl p-10 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#27272A] bg-[#8B5CF6]/10 text-[#8B5CF6]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary-text">
             <FolderPlus className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-lg font-semibold text-[#FAFAFA]">Create a project first</h2>
-          <p className="mt-2 text-sm text-[#A1A1AA]">
+          <h2 className="mt-4 text-lg font-semibold text-text">Create a project first</h2>
+          <p className="mt-2 text-sm text-text-muted">
             API keys belong to a specific project. Create your first project to start generating
             hashed keys.
           </p>
@@ -301,19 +299,16 @@ app.use(monitor);`;
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">
-            API Keys
-          </h1>
-          <p className="mt-1 text-sm text-[#A1A1AA]">
+          <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">API Keys</h1>
+          <p className="mt-1 text-sm text-text-muted">
             {isDemo ? (
               'Isolated Demo Mode keys — cannot access real backend APIs.'
             ) : (
               <>
                 Manage SHA-256 hashed keys for{' '}
-                <span className="font-medium text-[#FAFAFA]">{activeProject?.name}</span> (
+                <span className="font-medium text-text">{activeProject?.name}</span> (
                 <span className="capitalize">{activeProject?.environment}</span>).
               </>
             )}
@@ -348,65 +343,36 @@ app.use(monitor);`;
         </div>
       </div>
 
-      {/* Security / Demo Notice */}
       {isDemo ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[#22D3EE]/25 bg-[#22D3EE]/5 px-4 py-3 text-xs text-[#A1A1AA]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-secondary/30 bg-secondary/10 px-4 py-3 text-xs text-text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-secondary-text" />
           <span>
-            <strong className="text-[#22D3EE]">Demo Mode:</strong> Keys generated here stay only in
-            local preview state and are never saved to MongoDB.
+            <strong className="text-secondary-text">Demo Mode:</strong> Keys generated here stay only
+            in local preview state and are never saved to MongoDB.
           </span>
         </div>
       ) : (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[#8B5CF6]/25 bg-[#8B5CF6]/5 px-4 py-3 text-xs text-[#A1A1AA]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" />
           <span>
-            Only a <strong className="text-[#FAFAFA]">SHA-256 hash</strong> of each key is stored in
-            MongoDB. Complete keys are shown <strong className="text-[#FAFAFA]">once</strong> upon
+            Only a <strong className="text-text">SHA-256 hash</strong> of each key is stored in
+            MongoDB. Complete keys are shown <strong className="text-text">once</strong> upon
             creation and cannot be retrieved afterward.
           </span>
         </div>
       )}
 
-      {/* Feedback Banner */}
-      {banner.message && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
-            banner.type === 'error'
-              ? 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#FCA5A5]'
-              : 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#86EFAC]'
-          }`}
-        >
-          <span>{banner.message}</span>
-          <button
-            type="button"
-            onClick={() => setBanner({ type: '', message: '' })}
-            className="opacity-70 hover:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      {loadError && <ErrorState message={loadError} onRetry={loadKeys} retrying={loading} />}
 
-      {loadError && (
-        <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#FCA5A5]">
-          {loadError}
-        </div>
-      )}
-
-      {/* Keys List */}
       {!isDemo && loading ? (
-        <div className="card-surface flex flex-col items-center justify-center gap-3 py-14 text-[#A1A1AA]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#8B5CF6]" />
-          <p className="text-sm">Loading API keys...</p>
-        </div>
+        <TableSkeleton rows={3} cols={3} />
       ) : displayedKeys.length === 0 ? (
         <div className="card-surface p-10 text-center">
-          <KeyRound className="mx-auto h-8 w-8 text-[#71717A]" />
-          <h2 className="mt-3 text-sm font-semibold text-[#FAFAFA]">
+          <KeyRound className="mx-auto h-8 w-8 text-text-subtle" />
+          <h2 className="mt-3 text-sm font-semibold text-text">
             No API keys for {activeProject?.name}
           </h2>
-          <p className="mt-1 text-xs text-[#A1A1AA]">
+          <p className="mt-1 text-xs text-text-muted">
             Generate your first API key to prepare your Node.js app for TracePilot integration.
           </p>
         </div>
@@ -419,26 +385,26 @@ app.use(monitor);`;
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <KeyRound className="h-4 w-4 text-[#8B5CF6]" />
-                      <h2 className="text-sm font-semibold text-[#FAFAFA]">{item.name}</h2>
+                      <KeyRound className="h-4 w-4 text-primary-text" />
+                      <h2 className="text-sm font-semibold text-text">{item.name}</h2>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           isRevoked
-                            ? 'bg-[#EF4444]/15 text-[#EF4444]'
-                            : 'bg-[#22C55E]/15 text-[#22C55E]'
+                            ? 'bg-danger/15 text-danger-text'
+                            : 'bg-success/15 text-success-text'
                         }`}
                       >
                         {item.status}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#71717A]">
+                    <p className="mt-1 text-xs text-text-subtle">
                       Created {formatDate(item.createdAt)}
                       {isRevoked && item.revokedAt ? ` · Revoked ${formatDate(item.revokedAt)}` : ''}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="mono-text rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-xs text-[#D4D4D8]">
+                    <code className="mono-text rounded-lg border border-border bg-surface-inset px-3 py-2 text-xs text-code">
                       {item.maskedKey}
                     </code>
 
@@ -446,7 +412,10 @@ app.use(monitor);`;
                       <>
                         <button
                           type="button"
-                          onClick={() => { setActionError(''); setRegenTarget(item); }}
+                          onClick={() => {
+                            setActionError('');
+                            setRegenTarget(item);
+                          }}
                           className="btn-secondary px-3 py-2 text-xs"
                           title="Regenerate key (revokes current key)"
                         >
@@ -455,8 +424,11 @@ app.use(monitor);`;
                         </button>
                         <button
                           type="button"
-                          onClick={() => { setActionError(''); setRevokeTarget(item); }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs font-medium text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                          onClick={() => {
+                            setActionError('');
+                            setRevokeTarget(item);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-medium text-danger-text transition-colors hover:bg-danger/20"
                         >
                           <Ban className="h-3.5 w-3.5" />
                           Revoke
@@ -471,45 +443,46 @@ app.use(monitor);`;
         </div>
       )}
 
-      {/* Project-Specific Integration Guide */}
+      {/* Integration Guide */}
       <section className="card-surface space-y-5 p-6">
-        <div className="flex flex-col justify-between gap-2 border-b border-[#27272A] pb-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-2 border-b border-border pb-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-base font-semibold text-[#FAFAFA]">
+            <h2 className="text-base font-semibold text-text">
               Integration Guide — {activeProject?.name || 'Your Project'}
             </h2>
-            <p className="text-xs text-[#A1A1AA]">
+            <p className="text-xs text-text-muted">
               Connect your Express.js application using the local @tracepilot/express SDK.
             </p>
           </div>
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#22D3EE]">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-secondary/30 bg-secondary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-secondary-text">
             Local SDK · Not on npm
           </span>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-lg border border-[#27272A] bg-[#09090B] p-4">
-            <h3 className="text-sm font-semibold text-[#FAFAFA]">What is an API key?</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
+          <div className="rounded-lg border border-border bg-surface-inset p-4">
+            <h3 className="text-sm font-semibold text-text">What is an API key?</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
               An API key authenticates your backend server (not a browser user) to a single
-              TracePilot project. Every key starts with <code className="mono-text text-[#22D3EE]">tp_live_</code>{' '}
-              and is stored exclusively as a SHA-256 hash.
+              TracePilot project. Every key starts with{' '}
+              <code className="mono-text text-secondary-text">tp_live_</code> and is stored
+              exclusively as a SHA-256 hash.
             </p>
           </div>
-          <div className="rounded-lg border border-[#27272A] bg-[#09090B] p-4">
-            <h3 className="text-sm font-semibold text-[#FAFAFA]">How to revoke a compromised key</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
-              If a key leaks into Git or logs, click <strong className="text-[#FAFAFA]">Regenerate</strong>{' '}
+          <div className="rounded-lg border border-border bg-surface-inset p-4">
+            <h3 className="text-sm font-semibold text-text">How to revoke a compromised key</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
+              If a key leaks into Git or logs, click <strong className="text-text">Regenerate</strong>{' '}
               to issue a replacement and invalidate the old key safely—or click{' '}
-              <strong className="text-[#FAFAFA]">Revoke</strong> to disable it permanently.
+              <strong className="text-text">Revoke</strong> to disable it permanently.
             </p>
           </div>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-[#FAFAFA]">
-              <Terminal className="h-3.5 w-3.5 text-[#8B5CF6]" />
+            <span className="flex items-center gap-1.5 text-xs font-medium text-text">
+              <Terminal className="h-3.5 w-3.5 text-primary-text" />
               1. Store your key in an environment variable
             </span>
             <button
@@ -519,7 +492,7 @@ app.use(monitor);`;
             >
               {snippetCopied === 'env' ? (
                 <>
-                  <Check className="h-3 w-3 text-[#22C55E]" /> Copied
+                  <Check className="h-3 w-3 text-success-text" /> Copied
                 </>
               ) : (
                 <>
@@ -528,14 +501,14 @@ app.use(monitor);`;
               )}
             </button>
           </div>
-          <pre className="mono-text overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] p-3.5 text-xs leading-6 text-[#D4D4D8]">
+          <pre className="mono-text overflow-x-auto rounded-lg border border-border bg-surface-inset p-3.5 text-xs leading-6 text-code">
             <code>{envSnippet}</code>
           </pre>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-[#FAFAFA]">
+            <span className="text-xs font-medium text-text">
               2. Express.js middleware setup (install locally: npm install ../TracePilot/sdk)
             </span>
             <button
@@ -545,7 +518,7 @@ app.use(monitor);`;
             >
               {snippetCopied === 'sdk' ? (
                 <>
-                  <Check className="h-3 w-3 text-[#22C55E]" /> Copied
+                  <Check className="h-3 w-3 text-success-text" /> Copied
                 </>
               ) : (
                 <>
@@ -554,7 +527,7 @@ app.use(monitor);`;
               )}
             </button>
           </div>
-          <pre className="mono-text overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] p-3.5 text-xs leading-6 text-[#D4D4D8]">
+          <pre className="mono-text overflow-x-auto rounded-lg border border-border bg-surface-inset p-3.5 text-xs leading-6 text-code">
             <code>{sdkSnippet}</code>
           </pre>
         </div>
@@ -569,22 +542,25 @@ app.use(monitor);`;
         closeOnEscape={!creating}
       >
         <div className="flex items-center justify-between">
-          <h2 id="apikey-create-title" className="text-base font-semibold text-[#FAFAFA]">
+          <h2 id="apikey-create-title" className="text-base font-semibold text-text">
             {isDemo ? 'Generate Demo API Key' : 'Generate API Key'}
           </h2>
           <button
             type="button"
             disabled={creating}
             onClick={() => setCreateOpen(false)}
-            className="text-[#71717A] hover:text-[#FAFAFA]"
+            className="rounded p-1 text-text-subtle hover:bg-surface-hover hover:text-text"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <form onSubmit={handleGenerate} className="mt-4 space-y-4">
+        <form onSubmit={handleGenerate} className="mt-4 space-y-4" noValidate>
           {createError && (
-            <div role="alert" className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+            >
               {createError}
             </div>
           )}
@@ -628,24 +604,24 @@ app.use(monitor);`;
         }}
         labelledBy="apikey-secret-title"
         maxWidth="max-w-lg"
-        backdropClass="bg-black/80"
+        backdropClass="bg-black/75 backdrop-blur-[2px]"
         closeOnBackdrop={false}
         closeOnEscape={false}
       >
         {secretModal && (
           <>
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-warning/30 bg-warning/10 text-warning-text">
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div>
-                <h2 id="apikey-secret-title" className="text-base font-semibold text-[#FAFAFA]">
+                <h2 id="apikey-secret-title" className="text-base font-semibold text-text">
                   {secretModal.isRegenerated ? 'New API key generated' : 'Save your new API key'}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
+                <p className="mt-1 text-xs leading-relaxed text-text-muted">
                   Copy the secret key for{' '}
-                  <span className="font-medium text-[#FAFAFA]">{secretModal.name}</span> now.{' '}
-                  <strong className="text-[#FBBF24]">
+                  <span className="font-medium text-text">{secretModal.name}</span> now.{' '}
+                  <strong className="text-warning-text">
                     For your security, the complete key will never be shown again after you close
                     this dialog.
                   </strong>
@@ -653,8 +629,8 @@ app.use(monitor);`;
               </div>
             </div>
 
-            <div className="mt-5 flex items-center gap-2 rounded-lg border border-[#27272A] bg-[#09090B] p-3">
-              <code className="mono-text min-w-0 flex-1 break-all text-xs text-[#22D3EE]">
+            <div className="mt-5 flex items-center gap-2 rounded-lg border border-border bg-surface-inset p-3">
+              <code className="mono-text min-w-0 flex-1 break-all text-xs text-secondary-text">
                 {secretModal.secretKey}
               </code>
               <button
@@ -664,7 +640,7 @@ app.use(monitor);`;
               >
                 {secretCopied ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#22C55E]" /> Copied
+                    <Check className="h-3.5 w-3.5 text-success-text" /> Copied
                   </>
                 ) : (
                   <>
@@ -697,7 +673,7 @@ app.use(monitor);`;
           revokeTarget ? (
             <>
               Are you sure you want to permanently revoke{' '}
-              <span className="font-medium text-[#FAFAFA]">{revokeTarget.name}</span>? Revoked keys
+              <span className="font-medium text-text">{revokeTarget.name}</span>? Revoked keys
               cannot be re-enabled.
             </>
           ) : null
@@ -706,7 +682,10 @@ app.use(monitor);`;
         loading={actionLoading}
         error={actionError}
         onConfirm={handleConfirmRevoke}
-        onCancel={() => { setActionError(''); setRevokeTarget(null); }}
+        onCancel={() => {
+          setActionError('');
+          setRevokeTarget(null);
+        }}
       />
 
       <ConfirmModal
@@ -717,7 +696,7 @@ app.use(monitor);`;
           regenTarget ? (
             <>
               This will generate a new secret for{' '}
-              <span className="font-medium text-[#FAFAFA]">{regenTarget.name}</span> and immediately
+              <span className="font-medium text-text">{regenTarget.name}</span> and immediately
               invalidate the existing key.
             </>
           ) : null
@@ -726,7 +705,10 @@ app.use(monitor);`;
         loading={actionLoading}
         error={actionError}
         onConfirm={handleConfirmRegenerate}
-        onCancel={() => { setActionError(''); setRegenTarget(null); }}
+        onCancel={() => {
+          setActionError('');
+          setRegenTarget(null);
+        }}
       />
     </div>
   );

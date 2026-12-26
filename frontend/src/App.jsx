@@ -29,35 +29,39 @@ const ApiKeys = lazy(() => import('./pages/dashboard/ApiKeys'));
 const Settings = lazy(() => import('./pages/dashboard/Settings'));
 const Documentation = lazy(() => import('./pages/public/Documentation'));
 
-// Clean fallback loader shown briefly while a lazy route chunk downloads
 function PageLoader() {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-[#A1A1AA]"
+      className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-text-muted"
     >
-      <Loader2 className="h-6 w-6 animate-spin text-[#8B5CF6]" />
+      <Loader2 className="h-6 w-6 animate-spin text-primary-text" />
       <span className="text-sm">Loading view...</span>
     </div>
   );
 }
 
-// Scroll to the top whenever the route changes
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 }
 
-// Public documentation shell (reuses Landing Navbar & Footer)
 function PublicDocsPage() {
   return (
-    <div className="min-h-screen bg-[#09090B]">
+    <div className="min-h-screen bg-bg text-text">
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
         <Documentation />
       </main>
       <Footer />
@@ -65,7 +69,6 @@ function PublicDocsPage() {
   );
 }
 
-// Enters isolated Demo Mode and redirects to the dashboard
 function DemoEntry() {
   const { loginAsDemo } = useAuth();
   useEffect(() => {

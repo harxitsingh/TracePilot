@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,24 @@
       content="Monitor API performance, investigate errors, and discover bottlenecks in your Node.js and Express.js applications from one unified dashboard."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tracepilot_theme') || 'dark';
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved =
+            saved === 'light' || saved === 'dark' ? saved : prefersDark ? 'dark' : 'light';
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          root.classList.toggle('dark', resolved === 'dark');
+          root.style.colorScheme = resolved;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,7 +34,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#09090B] text-[#FAFAFA] antialiased selection:bg-[#8B5CF6]/30 selection:text-[#FAFAFA]">
+  <body class="bg-bg text-text antialiased selection:bg-primary/25 selection:text-text">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

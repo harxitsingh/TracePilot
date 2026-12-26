@@ -1,19 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Save, Lock, Loader2, Eye, EyeOff, Info } from 'lucide-react';
+import { Save, Lock, Loader2, Eye, EyeOff, Info, Palette } from 'lucide-react';
+import { ThemePreferenceSelector } from '../../components/common/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { getApiErrorMessage } from '../../services/api';
 
 export default function Settings() {
   const { user, isDemo, updateProfile, changePassword, activeProject, updateProject } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
-  // Profile form state (synced with real user from backend when loaded)
   const [name, setName] = useState(user?.name || 'Demo User');
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
 
-  // Change password form state (real users only)
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -21,7 +22,6 @@ export default function Settings() {
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState('');
 
-  // Demo-only project settings
   const [projectForm, setProjectForm] = useState({
     name: activeProject?.name || '',
     environment: activeProject?.environment || 'Production',
@@ -34,8 +34,6 @@ export default function Settings() {
     regressionWarnings: true,
     weeklyReport: false,
   });
-
-  const [savedBanner, setSavedBanner] = useState('');
 
   useEffect(() => {
     setName(user?.name || 'Demo User');
@@ -50,11 +48,6 @@ export default function Settings() {
       });
     }
   }, [activeProject]);
-
-  function flashSaved(msg) {
-    setSavedBanner(msg);
-    setTimeout(() => setSavedBanner(''), 2800);
-  }
 
   async function handleProfileSave(e) {
     e.preventDefault();
@@ -73,7 +66,7 @@ export default function Settings() {
     setProfileLoading(true);
     try {
       await updateProfile({ name: name.trim() });
-      flashSaved('Profile updated in MongoDB.');
+      showToast({ type: 'success', message: 'Profile updated in MongoDB.' });
     } catch (err) {
       setProfileError(getApiErrorMessage(err, 'Failed to update profile.'));
     } finally {
@@ -106,7 +99,7 @@ export default function Settings() {
     setPasswordLoading(true);
     try {
       await changePassword({ currentPassword, newPassword });
-      // Previous session invalidated by backend — redirect to login
+      showToast({ type: 'info', message: 'Password updated. Please sign in again.' });
       navigate('/login');
     } catch (err) {
       setPasswordError(getApiErrorMessage(err, 'Failed to change password.'));
@@ -119,44 +112,52 @@ export default function Settings() {
     e.preventDefault();
     if (activeProject && isDemo) {
       updateProject(activeProject.id, projectForm);
-      flashSaved('Demo project settings updated locally.');
+      showToast({ type: 'success', message: 'Demo project settings updated locally.' });
     }
   }
 
   return (
     <div className="max-w-3xl space-y-6 animate-fade-in">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">
-            Settings
-          </h1>
-          <p className="mt-1 text-sm text-[#A1A1AA]">
-            Manage your account profile, password security, and preferences.
-          </p>
-        </div>
-        {savedBanner && (
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#22C55E]/30 bg-[#22C55E]/10 px-3 py-1.5 text-xs text-[#22C55E]">
-            <Check className="h-3.5 w-3.5" />
-            {savedBanner}
-          </span>
-        )}
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">Settings</h1>
+        <p className="mt-1 text-sm text-text-muted">
+          Manage appearance preferences, account profile, password security, and notification
+          previews.
+        </p>
       </div>
 
       {isDemo && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#22D3EE]/30 bg-[#22D3EE]/5 px-4 py-3 text-xs text-[#A1A1AA]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-secondary/30 bg-secondary/10 px-4 py-3 text-xs text-text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-secondary-text" />
           <span>
-            You are viewing <strong className="text-[#22D3EE]">Demo Mode</strong>. Account profile
-            updates and password changes are isolated and disabled for demo users.
+            You are viewing <strong className="text-secondary-text">Demo Mode</strong>. Account
+            profile updates and password changes are isolated and disabled for demo users.
           </span>
         </div>
       )}
 
+      {/* Appearance Preferences (works in both Demo & Real accounts; persisted to localStorage) */}
+      <section className="card-surface space-y-4 p-6">
+        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
+              <Palette className="h-4 w-4 text-primary-text" />
+              Appearance
+            </h2>
+            <p className="mt-0.5 text-xs text-text-subtle">
+              Choose Light, Dark, or follow your operating system setting. Saved automatically in
+              your browser.
+            </p>
+          </div>
+        </div>
+        <ThemePreferenceSelector />
+      </section>
+
       {/* Profile Settings */}
       <form onSubmit={handleProfileSave} className="card-surface space-y-4 p-6">
-        <div className="border-b border-[#27272A] pb-3">
-          <h2 className="text-sm font-semibold text-[#FAFAFA]">Profile Settings</h2>
-          <p className="text-xs text-[#71717A]">
+        <div className="border-b border-border pb-3">
+          <h2 className="text-sm font-semibold text-text">Profile Settings</h2>
+          <p className="text-xs text-text-subtle">
             {isDemo
               ? 'Read-only preview profile in Demo Mode'
               : 'Changes are saved directly to your MongoDB account'}
@@ -164,7 +165,10 @@ export default function Settings() {
         </div>
 
         {profileError && (
-          <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+          >
             {profileError}
           </div>
         )}
@@ -197,11 +201,7 @@ export default function Settings() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={isDemo || profileLoading}
-          className="btn-primary"
-        >
+        <button type="submit" disabled={isDemo || profileLoading} className="btn-primary">
           {profileLoading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
@@ -213,28 +213,29 @@ export default function Settings() {
 
       {/* Change Password */}
       <form onSubmit={handlePasswordChange} className="card-surface space-y-4 p-6">
-        <div className="flex items-start justify-between border-b border-[#27272A] pb-3">
+        <div className="flex items-start justify-between border-b border-border pb-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#FAFAFA]">Change Password</h2>
-            <p className="text-xs text-[#71717A]">
-              Updating your password invalidates all previous sessions and asks you to sign in again.
+            <h2 className="text-sm font-semibold text-text">Change Password</h2>
+            <p className="text-xs text-text-subtle">
+              Updating your password invalidates all previous sessions and asks you to sign in
+              again.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowPasswords((p) => !p)}
-            className="text-xs text-[#A1A1AA] hover:text-[#FAFAFA]"
+            aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
+            className="rounded p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
           >
-            {showPasswords ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
+            {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
 
         {passwordError && (
-          <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+          >
             {passwordError}
           </div>
         )}
@@ -285,11 +286,7 @@ export default function Settings() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={isDemo || passwordLoading}
-          className="btn-secondary"
-        >
+        <button type="submit" disabled={isDemo || passwordLoading} className="btn-secondary">
           {passwordLoading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
@@ -299,18 +296,21 @@ export default function Settings() {
         </button>
       </form>
 
-      {/* Project Settings (Demo Mode only — real projects are edited on the Projects page) */}
+      {/* Project Settings (Demo Mode only) */}
       {isDemo && activeProject && (
         <form onSubmit={handleProjectSave} className="card-surface space-y-4 p-6">
-          <div className="border-b border-[#27272A] pb-3">
-            <h2 className="text-sm font-semibold text-[#FAFAFA]">Demo Project Settings</h2>
-            <p className="text-xs text-[#71717A]">Local mock defaults for {activeProject.name}</p>
+          <div className="border-b border-border pb-3">
+            <h2 className="text-sm font-semibold text-text">Demo Project Settings</h2>
+            <p className="text-xs text-text-subtle">Local mock defaults for {activeProject.name}</p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="label-text">Project Name</label>
+              <label htmlFor="demo-proj-name" className="label-text">
+                Project Name
+              </label>
               <input
+                id="demo-proj-name"
                 type="text"
                 value={projectForm.name}
                 onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })}
@@ -318,8 +318,11 @@ export default function Settings() {
               />
             </div>
             <div>
-              <label className="label-text">Environment</label>
+              <label htmlFor="demo-proj-env" className="label-text">
+                Environment
+              </label>
               <select
+                id="demo-proj-env"
                 value={projectForm.environment}
                 onChange={(e) => setProjectForm({ ...projectForm, environment: e.target.value })}
                 className="input-field"
@@ -331,8 +334,11 @@ export default function Settings() {
             </div>
           </div>
           <div>
-            <label className="label-text">API Base URL</label>
+            <label htmlFor="demo-proj-url" className="label-text">
+              API Base URL
+            </label>
             <input
+              id="demo-proj-url"
               type="text"
               value={projectForm.baseUrl}
               onChange={(e) => setProjectForm({ ...projectForm, baseUrl: e.target.value })}
@@ -346,37 +352,63 @@ export default function Settings() {
         </form>
       )}
 
-      {/* Notification Preferences */}
+      {/* Notification Preferences (explicitly marked UI preview only) */}
       <div className="card-surface space-y-4 p-6">
-        <div className="border-b border-[#27272A] pb-3">
-          <h2 className="text-sm font-semibold text-[#FAFAFA]">Notification Preferences</h2>
-          <p className="text-xs text-[#71717A]">
-            UI preview only — email and Slack delivery are not implemented in this version
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <div>
+            <h2 className="text-sm font-semibold text-text">Notification Channels</h2>
+            <p className="text-xs text-text-subtle">
+              UI preview only — alerts currently deliver in-app via Socket.IO; email &amp; Slack
+              transports are not configured in this backend.
+            </p>
+          </div>
+          <span className="rounded border border-border bg-surface-inset px-2 py-0.5 text-[10px] font-medium uppercase text-text-subtle">
+            Preview Only
+          </span>
         </div>
 
         <div className="space-y-3">
           {[
-            ['emailAlerts', 'Email threshold alerts', 'Receive instant email when latency or error rules trigger.'],
-            ['slackDigest', 'Slack incident alerts', 'Send formatted error summaries to your Slack channel.'],
-            ['regressionWarnings', 'Deployment regressions', 'Notify when a new release slows down any endpoint by >25%.'],
-            ['weeklyReport', 'Weekly performance summary', 'Monday digest of top slow endpoints and uptime stats.'],
+            [
+              'emailAlerts',
+              'Email threshold alerts',
+              'Planned transport when SMTP credentials are configured.',
+            ],
+            [
+              'slackDigest',
+              'Slack incident alerts',
+              'Planned webhook delivery to team channels.',
+            ],
+            [
+              'regressionWarnings',
+              'Deployment regressions',
+              'Preview toggle for future automated release warnings.',
+            ],
+            [
+              'weeklyReport',
+              'Weekly performance summary',
+              'Preview toggle for scheduled weekly digests.',
+            ],
           ].map(([key, title, desc]) => (
             <div key={key} className="flex items-center justify-between gap-4 py-1">
               <div>
-                <p className="text-sm font-medium text-[#FAFAFA]">{title}</p>
-                <p className="text-xs text-[#71717A]">{desc}</p>
+                <p className="text-sm font-medium text-text">{title}</p>
+                <p className="text-xs text-text-subtle">{desc}</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={notifications[key]}
+                aria-label={title}
                 onClick={() => {
                   setNotifications((prev) => ({ ...prev, [key]: !prev[key] }));
-                  flashSaved('Notification preference updated locally.');
+                  showToast({
+                    type: 'info',
+                    message: `${title} preview updated locally (in-app alerts remain active).`,
+                  });
                 }}
                 className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                  notifications[key] ? 'bg-[#8B5CF6]' : 'bg-[#27272A]'
+                  notifications[key] ? 'bg-primary' : 'bg-border-strong'
                 }`}
               >
                 <span

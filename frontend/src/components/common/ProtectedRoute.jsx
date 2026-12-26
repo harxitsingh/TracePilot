@@ -5,10 +5,6 @@ import { useAuth } from '../../context/AuthContext';
 
 /**
  * Route guard for dashboard pages.
- *
- * - While checking the session (GET /api/auth/me), show a clean loading spinner.
- * - Allow access if the user has a real authenticated session OR is in Demo Mode.
- * - Otherwise redirect to /login and remember where they tried to go.
  */
 export default function ProtectedRoute({ children }) {
   const { canAccessDashboard, authLoading } = useAuth();
@@ -16,8 +12,8 @@ export default function ProtectedRoute({ children }) {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#09090B] text-[#A1A1AA]">
-        <Loader2 className="h-6 w-6 animate-spin text-[#8B5CF6]" />
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg text-text-muted">
+        <Loader2 className="h-6 w-6 animate-spin text-primary-text" />
         <p className="text-sm">Verifying session...</p>
       </div>
     );

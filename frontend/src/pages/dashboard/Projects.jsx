@@ -14,7 +14,11 @@ import {
 } from 'lucide-react';
 import AccessibleModal from '../../components/modals/AccessibleModal';
 import ConfirmModal from '../../components/modals/ConfirmModal';
+import SemanticBadge from '../../components/common/StatusBadge';
+import ErrorState from '../../components/common/ErrorState';
+import { KpiGridSkeleton } from '../../components/common/Skeleton';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { getApiErrorMessage } from '../../services/api';
 import { formatDate } from '../../utils/formatters';
 
@@ -23,17 +27,6 @@ const emptyForm = {
   description: '',
   environment: 'development',
 };
-
-function getEnvBadgeClass(env) {
-  const normalized = String(env || '').toLowerCase();
-  if (normalized === 'production') {
-    return 'border-[#22C55E]/25 bg-[#22C55E]/10 text-[#22C55E]';
-  }
-  if (normalized === 'staging') {
-    return 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#F59E0B]';
-  }
-  return 'border-[#22D3EE]/25 bg-[#22D3EE]/10 text-[#22D3EE]';
-}
 
 export default function Projects() {
   const {
@@ -48,6 +41,7 @@ export default function Projects() {
     updateProject,
     deleteProject,
   } = useAuth();
+  const { showToast } = useToast();
 
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -59,15 +53,6 @@ export default function Projects() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-
-  const [banner, setBanner] = useState({ type: '', message: '' });
-
-  function showBanner(type, message) {
-    setBanner({ type, message });
-    setTimeout(() => {
-      setBanner((prev) => (prev.message === message ? { type: '', message: '' } : prev));
-    }, 3500);
-  }
 
   const filteredProjects = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -121,10 +106,10 @@ export default function Projects() {
 
       if (editingProject) {
         await updateProject(editingProject.id, payload);
-        showBanner('success', `Project "${trimmedName}" updated.`);
+        showToast({ type: 'success', message: `Project "${trimmedName}" updated.` });
       } else {
         await addProject(payload);
-        showBanner('success', `Project "${trimmedName}" created.`);
+        showToast({ type: 'success', message: `Project "${trimmedName}" created.` });
       }
       setModalOpen(false);
     } catch (err) {
@@ -140,7 +125,10 @@ export default function Projects() {
     setDeleteError('');
     try {
       await deleteProject(deleteTarget.id);
-      showBanner('success', `Project "${deleteTarget.name}" and its API keys were deleted.`);
+      showToast({
+        type: 'success',
+        message: `Project "${deleteTarget.name}" and its API keys were deleted.`,
+      });
       setDeleteTarget(null);
     } catch (err) {
       setDeleteError(getApiErrorMessage(err, 'Failed to delete project.'));
@@ -151,13 +139,10 @@ export default function Projects() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">
-            Projects
-          </h1>
-          <p className="mt-1 text-sm text-[#A1A1AA]">
+          <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">Projects</h1>
+          <p className="mt-1 text-sm text-text-muted">
             {isDemo
               ? 'Demo workspace projects stored locally in your browser (sample mock data).'
               : 'Create, organize, and manage your monitored Node.js projects in MongoDB Atlas.'}
@@ -184,67 +169,53 @@ export default function Projects() {
         </div>
       </div>
 
-      {/* Feedback Banner */}
-      {banner.message && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
-            banner.type === 'error'
-              ? 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#FCA5A5]'
-              : 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#86EFAC]'
-          }`}
-        >
-          <span>{banner.message}</span>
-          <button
-            type="button"
-            onClick={() => setBanner({ type: '', message: '' })}
-            className="opacity-70 hover:opacity-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Backend Load Error */}
       {!isDemo && projectsError && (
-        <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#FCA5A5]">
-          {projectsError}
-        </div>
+        <ErrorState
+          message={projectsError}
+          onRetry={refreshProjects}
+          retrying={projectsLoading}
+        />
       )}
 
-      {/* Search Bar */}
       {projects.length > 0 && (
         <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-subtle" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, description, or environment..."
-              className="input-field pl-9"
+              aria-label="Search projects"
+              className="input-field pl-9 pr-8"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear project search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-subtle hover:text-text"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          <span className="mono-text text-xs text-[#71717A]">
+          <span className="mono-text tabular-nums-metric text-xs text-text-subtle">
             {filteredProjects.length} of {projects.length} project
             {projects.length === 1 ? '' : 's'}
           </span>
         </div>
       )}
 
-      {/* Loading State */}
       {!isDemo && projectsLoading && projects.length === 0 ? (
-        <div className="card-surface flex flex-col items-center justify-center gap-3 py-16 text-[#A1A1AA]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#8B5CF6]" />
-          <p className="text-sm">Loading your projects...</p>
-        </div>
+        <KpiGridSkeleton count={3} colsClass="md:grid-cols-2 xl:grid-cols-3" />
       ) : projects.length === 0 ? (
-        /* Empty State */
         <div className="card-surface mx-auto max-w-xl p-10 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#27272A] bg-[#8B5CF6]/10 text-[#8B5CF6]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary-text">
             <FolderKanban className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-lg font-semibold text-[#FAFAFA]">No projects yet</h2>
-          <p className="mt-2 text-sm text-[#A1A1AA]">
+          <h2 className="mt-4 text-lg font-semibold text-text">No projects yet</h2>
+          <p className="mt-2 text-sm text-text-muted">
             Create your first project to generate secure API keys and prepare your Express.js app
             for monitoring.
           </p>
@@ -254,11 +225,10 @@ export default function Projects() {
           </button>
         </div>
       ) : filteredProjects.length === 0 ? (
-        <div className="card-surface p-10 text-center text-sm text-[#71717A]">
+        <div className="card-surface p-10 text-center text-sm text-text-subtle">
           No projects match &ldquo;{search}&rdquo;.
         </div>
       ) : (
-        /* Project Cards Grid */
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredProjects.map((proj) => {
             const isActive = proj.id === selectedProjectId;
@@ -266,72 +236,66 @@ export default function Projects() {
               <div
                 key={proj.id}
                 className={`card-surface flex flex-col justify-between p-5 transition-colors ${
-                  isActive ? 'border-[#8B5CF6]/60' : 'hover:border-[#3F3F46]'
+                  isActive ? 'border-primary/60' : 'hover:border-border-strong'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#27272A] bg-[#8B5CF6]/10 text-[#8B5CF6]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary-text">
                         <FolderKanban className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold text-[#FAFAFA]">
-                          {proj.name}
-                        </h2>
-                        <span
-                          className={`mono-text mt-1 inline-flex rounded border px-1.5 py-0.5 text-[10px] font-medium capitalize ${getEnvBadgeClass(
-                            proj.environment
-                          )}`}
-                        >
-                          {proj.environment}
-                        </span>
+                        <h2 className="truncate text-sm font-semibold text-text">{proj.name}</h2>
+                        <div className="mt-1">
+                          <SemanticBadge status={proj.environment} className="mono-text text-[10px]" />
+                        </div>
                       </div>
                     </div>
 
                     {isActive && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#22C55E]/10 px-2 py-0.5 text-[10px] font-medium text-[#22C55E]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success-text">
                         <Check className="h-3 w-3" /> Active
                       </span>
                     )}
                   </div>
 
-                  <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-[#A1A1AA]">
+                  <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-text-muted">
                     {proj.description || 'No description provided.'}
                   </p>
 
                   {isDemo ? (
-                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-[#27272A] bg-[#09090B] p-2.5 text-center">
+                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-border bg-surface-inset p-2.5 text-center">
                       <div>
-                        <p className="text-[10px] text-[#71717A]">Requests</p>
-                        <p className="mono-text text-xs font-medium text-[#FAFAFA]">
+                        <p className="text-[10px] text-text-subtle">Requests</p>
+                        <p className="mono-text tabular-nums-metric text-xs font-medium text-text">
                           {(proj.requests24h || 0).toLocaleString()}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#71717A]">Avg Time</p>
-                        <p className="mono-text text-xs font-medium text-[#22D3EE]">
+                        <p className="text-[10px] text-text-subtle">Avg Time</p>
+                        <p className="mono-text tabular-nums-metric text-xs font-medium text-secondary-text">
                           {proj.avgLatency || 0}ms
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#71717A]">Error %</p>
-                        <p className="mono-text text-xs font-medium text-[#FAFAFA]">
+                        <p className="text-[10px] text-text-subtle">Error %</p>
+                        <p className="mono-text tabular-nums-metric text-xs font-medium text-text">
                           {proj.errorRate || 0}%
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-[#27272A] bg-[#09090B] p-2.5 text-center">
+                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-inset p-2.5 text-center">
                       <div>
-                        <p className="text-[10px] text-[#71717A]">Active API Keys</p>
-                        <p className="mono-text text-xs font-medium text-[#22D3EE]">
+                        <p className="text-[10px] text-text-subtle">Active API Keys</p>
+                        <p className="mono-text tabular-nums-metric text-xs font-medium text-secondary-text">
                           {proj.activeKeyCount ?? 0}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#71717A]">Created</p>
-                        <p className="mono-text text-xs font-medium text-[#FAFAFA]">
+                        <p className="text-[10px] text-text-subtle">Created</p>
+                        <p className="mono-text text-xs font-medium text-text">
                           {formatDate(proj.createdAt)}
                         </p>
                       </div>
@@ -339,7 +303,7 @@ export default function Projects() {
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#27272A] pt-3">
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -347,8 +311,8 @@ export default function Projects() {
                       disabled={isActive}
                       className={
                         isActive
-                          ? 'text-xs text-[#22C55E]'
-                          : 'text-xs font-medium text-[#8B5CF6] hover:text-[#A78BFA]'
+                          ? 'text-xs font-medium text-success-text'
+                          : 'text-xs font-medium text-primary-text hover:underline'
                       }
                     >
                       {isActive ? 'Selected' : 'Select'}
@@ -356,7 +320,7 @@ export default function Projects() {
                     <Link
                       to="/dashboard/api-keys"
                       onClick={() => setSelectedProjectId(proj.id)}
-                      className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] hover:text-[#FAFAFA]"
+                      className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-text"
                     >
                       <KeyRound className="h-3 w-3" />
                       Keys
@@ -367,17 +331,22 @@ export default function Projects() {
                     <button
                       type="button"
                       onClick={() => openEdit(proj)}
-                      className="rounded-md p-1.5 text-[#A1A1AA] hover:bg-[#1B1B1F] hover:text-[#FAFAFA]"
+                      className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
                       title="Edit project"
+                      aria-label={`Edit project ${proj.name}`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       disabled={isDemo && projects.length <= 1}
-                      onClick={() => { setDeleteError(''); setDeleteTarget(proj); }}
-                      className="rounded-md p-1.5 text-[#A1A1AA] hover:bg-[#EF4444]/10 hover:text-[#EF4444] disabled:opacity-40"
+                      onClick={() => {
+                        setDeleteError('');
+                        setDeleteTarget(proj);
+                      }}
+                      className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-danger/10 hover:text-danger-text disabled:opacity-40"
                       title="Delete project"
+                      aria-label={`Delete project ${proj.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -397,23 +366,26 @@ export default function Projects() {
         closeOnEscape={!saving}
       >
         <div className="flex items-center justify-between">
-          <h2 id="project-modal-title" className="text-base font-semibold text-[#FAFAFA]">
+          <h2 id="project-modal-title" className="text-base font-semibold text-text">
             {editingProject ? 'Edit Project' : 'Create Project'}
           </h2>
           <button
             type="button"
             disabled={saving}
             onClick={() => setModalOpen(false)}
-            className="text-[#71717A] hover:text-[#FAFAFA]"
+            className="rounded p-1 text-text-subtle hover:bg-surface-hover hover:text-text"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="mt-5 space-y-4">
+        <form onSubmit={handleSave} className="mt-5 space-y-4" noValidate>
           {formError && (
-            <div role="alert" className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+            >
               {formError}
             </div>
           )}
@@ -463,7 +435,7 @@ export default function Projects() {
               className="input-field"
               maxLength={300}
             />
-            <p className="mt-1 text-right text-[11px] text-[#71717A]">
+            <p className="mt-1 text-right text-[11px] text-text-subtle">
               {form.description.length}/300
             </p>
           </div>
@@ -491,7 +463,7 @@ export default function Projects() {
         description={
           deleteTarget ? (
             <>
-              Deleting <span className="font-medium text-[#FAFAFA]">{deleteTarget.name}</span>{' '}
+              Deleting <span className="font-medium text-text">{deleteTarget.name}</span>{' '}
               {isDemo
                 ? 'will remove it from your local demo workspace.'
                 : 'will permanently remove the project and revoke/delete all of its associated API keys and telemetry.'}

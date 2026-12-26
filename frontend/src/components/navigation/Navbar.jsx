@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import Logo from '../common/Logo';
+import ThemeToggleButton from '../common/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Navbar() {
@@ -10,46 +11,60 @@ export default function Navbar() {
   const location = useLocation();
   const isHome = location.pathname === '/';
 
+  // Close mobile navigation on Escape or route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const navLinks = [
-    { label: 'Features', href: isHome ? '#features' : '/#features', external: false },
-    { label: 'How it Works', href: isHome ? '#how-it-works' : '/#how-it-works', external: false },
+    { label: 'Features', to: isHome ? '#features' : '/#features', hashOnly: isHome },
+    { label: 'How it Works', to: isHome ? '#how-it-works' : '/#how-it-works', hashOnly: isHome },
     { label: 'Documentation', to: '/docs' },
     { label: 'Live Demo', to: '/demo' },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#27272A]/80 bg-[#09090B]/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand */}
-        <Link to="/" className="flex items-center focus:outline-none">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-bg/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center rounded-md focus:outline-none">
           <Logo size={28} />
         </Link>
 
         {/* Desktop links */}
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           {navLinks.map((item) =>
-            item.to ? (
-              <Link
-                key={item.label}
-                to={item.to}
-                className="text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
-              >
-                {item.label}
-              </Link>
-            ) : (
+            item.hashOnly ? (
               <a
                 key={item.label}
-                href={item.href}
-                className="text-sm text-[#A1A1AA] transition-colors hover:text-[#FAFAFA]"
+                href={item.to}
+                className="text-sm font-medium text-text-muted transition-colors hover:text-text"
               >
                 {item.label}
               </a>
+            ) : (
+              <Link
+                key={item.label}
+                to={item.to}
+                className="text-sm font-medium text-text-muted transition-colors hover:text-text"
+              >
+                {item.label}
+              </Link>
             )
           )}
         </nav>
 
-        {/* Desktop auth CTAs */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Desktop actions */}
+        <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeToggleButton />
           {isAuthenticated ? (
             <Link to="/dashboard" className="btn-primary">
               Open Dashboard
@@ -67,44 +82,48 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Mobile menu button */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#27272A] text-[#A1A1AA] hover:text-[#FAFAFA] md:hidden"
-          aria-label="Toggle navigation menu"
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
+        {/* Mobile actions */}
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggleButton />
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:text-text"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="animate-fade-in border-t border-[#27272A] bg-[#09090B] px-4 py-4 md:hidden">
-          <nav className="flex flex-col gap-1">
+        <div className="animate-fade-in border-t border-border bg-bg px-4 py-4 md:hidden">
+          <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {navLinks.map((item) =>
-              item.to ? (
+              item.hashOnly ? (
+                <a
+                  key={item.label}
+                  href={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-text-muted hover:bg-surface-hover hover:text-text"
+                >
+                  {item.label}
+                </a>
+              ) : (
                 <Link
                   key={item.label}
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm text-[#A1A1AA] hover:bg-[#141417] hover:text-[#FAFAFA]"
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-text-muted hover:bg-surface-hover hover:text-text"
                 >
                   {item.label}
                 </Link>
-              ) : (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm text-[#A1A1AA] hover:bg-[#141417] hover:text-[#FAFAFA]"
-                >
-                  {item.label}
-                </a>
               )
             )}
           </nav>
-          <div className="mt-4 flex flex-col gap-2 border-t border-[#27272A] pt-4">
+          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
             {isAuthenticated ? (
               <Link
                 to="/dashboard"

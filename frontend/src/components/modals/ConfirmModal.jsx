@@ -33,24 +33,24 @@ export default function ConfirmModal({
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
             isDanger
-              ? 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#EF4444]'
-              : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]'
+              ? 'border-danger/30 bg-danger/10 text-danger-text'
+              : 'border-warning/30 bg-warning/10 text-warning-text'
           }`}
         >
           <AlertTriangle className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <h2 id={titleId} className="text-base font-semibold text-[#FAFAFA]">
+          <h2 id={titleId} className="text-base font-semibold text-text">
             {title}
           </h2>
-          <div className="mt-1.5 text-sm leading-relaxed text-[#A1A1AA]">{description}</div>
+          <div className="mt-1.5 text-sm leading-relaxed text-text-muted">{description}</div>
         </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]"
+          className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
         >
           {error}
         </div>
@@ -64,11 +64,7 @@ export default function ConfirmModal({
           type="button"
           disabled={loading}
           onClick={onConfirm}
-          className={
-            isDanger
-              ? 'inline-flex items-center justify-center gap-2 rounded-lg bg-[#EF4444] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#DC2626] disabled:opacity-50'
-              : 'btn-primary'
-          }
+          className={isDanger ? 'btn-danger' : 'btn-primary'}
         >
           {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {confirmLabel}

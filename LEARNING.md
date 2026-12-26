@@ -527,6 +527,22 @@ Phase 3 lets authenticated users create real MongoDB projects, switch between th
 - **`.github/workflows/ci.yml`** runs `npm ci`, backend unit tests, SDK unit tests, frontend build, and ShopAPI syntax checks on Node `22`.
 
 ## 38. Modular Folder Organization (`docs/FOLDER_STRUCTURE.md`)
-- Organized `frontend/src/` into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, `hooks/`, `context/`, `services/`, `utils/formatters.js`, and `data/`.
+- Organized `frontend/src/` into `layouts/DashboardLayout.jsx` (renamed from `Sidebar.jsx`), `components/{common,charts,dashboard,modals,navigation}/`, `pages/{public,auth,dashboard}/`, `hooks/`, `context/`, `services/`, `utils/`, and `data/`.
 - Extracted `parseTimeRange` and `calculatePercentile` into `backend/utils/analytics.js` so services (`alertEvaluator.js`) and controllers (`deploymentController.js`, `monitoringController.js`) import from pure `utils/` instead of another controller.
 - See [docs/FOLDER_STRUCTURE.md](./docs/FOLDER_STRUCTURE.md) for the complete map and beginner reading order.
+
+---
+
+# Frontend Design System, Light/Dark Mode & Accessibility Redesign
+
+## 39. CSS-Variable Semantic Design Tokens & Anti-Flash Initialization (`ThemeContext.jsx`, `index.html`)
+- Previously, the UI hardcoded **1,302** hex colors across components, making light mode impossible without rewriting components one by one.
+- Now, `frontend/src/index.css` defines RGB channel variables (e.g., `--tp-bg`, `--tp-surface`, `--tp-text`, `--tp-primary`) for both `[data-theme="dark"]` and `[data-theme="light"]`, and `tailwind.config.js` maps semantic classes like `bg-surface` and `text-text` using `rgb(var(--tp-surface) / <alpha-value>)` so Tailwind opacity modifiers (`/10`, `/30`) keep working seamlessly.
+- An inline blocking `<script>` in `frontend/index.html` reads `localStorage.getItem('tracepilot_theme')` (`light`, `dark`, or `system`) and sets `data-theme` before CSS/React mount, eliminating flash of the wrong theme (FOUC).
+- Recharts SVG props (`CartesianGrid`, `XAxis`, `Legend`) read dynamic theme colors from `useTheme().chartColors`.
+
+## 40. Command Palette (`Ctrl+K`), Toast System, Skeletons & ErrorBoundary
+- **`CommandPalette.jsx`**: Replaced an unwired `globalSearch` topbar input with a keyboard-navigable `Ctrl+K` / `Cmd+K` dialog for jumping across all 13 dashboard views, switching active projects, changing time ranges, and changing themes.
+- **`ErrorBoundary.jsx` & `ErrorState.jsx`**: Prevents uncaught React render errors from blanking the screen and adds explicit **Retry** buttons to failed API fetches.
+- **`ToastContext.jsx` & `Skeleton.jsx`**: Centralizes auto-dismissed `aria-live="polite"` notifications with cleanup on unmount and provides geometry-matched loading skeletons.
+- **`exportCsv.js`**: Adds formula-injection-safe client-side CSV downloads for currently loaded rows in Live Requests, Endpoints, Errors, and Database.
