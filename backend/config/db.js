@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 /**
- * Connects to MongoDB using Mongoose and the MONGO_URI environment variable.
+ * Connects  to MongoDB using Mongoose and the MONGO_URI environment variable.
  *
  * Security note:
  * Never print the MONGO_URI string directly because it contains database credentials.
