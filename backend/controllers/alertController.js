@@ -12,7 +12,7 @@ const ALLOWED_TYPES = [
 
 export async function listAlerts(req, res, next) {
   try {
-    const project = await findOwnedProject(req.params.id, req.user._id, res);
+    const project  = await findOwnedProject(req.params.id, req.user._id, res);
     if (!project) return;
 
     const rules = await AlertRule.find({ projectId: project._id }).sort({ createdAt: -1 }).lean();
