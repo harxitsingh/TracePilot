@@ -6,7 +6,7 @@
 
 **Application performance monitoring for Node.js & Express.**
 
-See every request. Understand every slowdown.
+See every request. Understand every slowdown. Debug with confidence.
 
 An independent, full-stack observability platform that turns backend telemetry into actionable performance insights — powered by a lightweight monitoring SDK, secure ingestion pipeline, and a real-time analytics dashboard.
 
